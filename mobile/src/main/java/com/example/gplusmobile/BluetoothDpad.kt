@@ -321,12 +321,23 @@ internal class BluetoothDpad(
             else -> null
         }
 
-    fun moveMouse(x: Int, y: Int): Boolean {
+    fun moveMouse(x: Int, y: Int) = sendMouse(DpadReports.mouse(x, y))
+
+    fun clickMouse(): Boolean {
+        if (!sendMouse(DpadReports.mouse(0, 0, primaryDown = true))) return false
+        if (moveMouse(0, 0)) return true
+        val host = connected
+        connected = null
+        if (host != null) runCatching { profile?.disconnect(host) }
+        return false
+    }
+
+    private fun sendMouse(report: ByteArray): Boolean {
         val hid = profile ?: return false
         val host = connected ?: return false
         if (mouseUnavailableReason != null) return false
         return try {
-            hid.sendReport(host, DpadReports.mouseReportId(bootModeHost == host), DpadReports.mouse(x, y))
+            hid.sendReport(host, DpadReports.mouseReportId(bootModeHost == host), report)
         } catch (_: SecurityException) {
             false
         }

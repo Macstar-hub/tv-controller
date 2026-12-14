@@ -29,9 +29,9 @@ The arrows and **OK** use Bluetooth HID directly from a compatible Android 9+ ph
 
 ## Mouse Pad
 
-Install the updated builds on the phone and TV. Connect both devices to the same local network. In TV Agent, open **Navigation settings**, enable **GPlus TV Navigation** under Accessibility, and start remote control. On the phone, enter the TV IP and connection code. Tap **Mouse Pad** below Back and Home and rotate the phone to move the indicator drawn by TV Agent. Tap again to hide it. Leaving the remote screen, backgrounding the phone app, or losing the Wi-Fi connection also stops the pointer.
+Install the updated builds on the phone and TV. Connect both devices to the same local network. In TV Agent, open **Navigation settings**, enable **GPlus TV Navigation** under Accessibility, and start remote control. On the phone, enter the TV IP and connection code. Tap **Mouse Pad** below Back and Home and rotate the phone to move the indicator drawn by TV Agent. Press **OK** to select the item under the pointer. Tap **Mouse Pad** again to hide it. Leaving the remote screen, backgrounding the phone app, or losing the Wi-Fi connection also stops the pointer.
 
-The Wi-Fi pointer requires a phone with a gyroscope. With no TV IP and code configured, Mouse Pad can still use the native Bluetooth mouse on compatible TVs. The direction buttons and OK continue to use Bluetooth remote.
+The Wi-Fi pointer requires a phone with a gyroscope. With no TV IP and code configured, Mouse Pad can still use the native Bluetooth mouse on compatible TVs. With Mouse Pad off, **OK** selects the focused item through Bluetooth remote.
 
 ## Remote key diagnostics
 

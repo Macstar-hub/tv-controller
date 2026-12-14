@@ -51,7 +51,11 @@ internal object DpadReports {
         return Press(reportId, press, release)
     }
 
-    fun mouse(x: Int, y: Int) = byteArrayOf(0, x.coerceIn(-127, 127).toByte(), y.coerceIn(-127, 127).toByte())
+    fun mouse(x: Int, y: Int, primaryDown: Boolean = false) = byteArrayOf(
+        if (primaryDown) 1 else 0,
+        x.coerceIn(-127, 127).toByte(),
+        y.coerceIn(-127, 127).toByte(),
+    )
 
     fun neutralInput(reportId: Int, bootMode: Boolean): ByteArray? = when {
         reportId == KEYBOARD -> neutral(KEYBOARD)

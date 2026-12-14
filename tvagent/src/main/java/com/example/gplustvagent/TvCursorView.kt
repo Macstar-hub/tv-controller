@@ -6,6 +6,7 @@ import android.graphics.Color
 import android.graphics.Paint
 import android.graphics.Path
 import android.graphics.PixelFormat
+import android.graphics.PointF
 import android.view.View
 import android.view.WindowManager
 
@@ -46,6 +47,13 @@ internal class TvCursorView(context: Context) : View(context) {
         cursorX = (cursorX + dx * density).coerceIn(0f, (width - 20 * density).coerceAtLeast(0f))
         cursorY = (cursorY + dy * density).coerceIn(0f, (height - 29 * density).coerceAtLeast(0f))
         invalidate()
+    }
+
+    fun positionOnScreen(): PointF? {
+        if (!isLaidOut || !isShown) return null
+        val origin = IntArray(2)
+        getLocationOnScreen(origin)
+        return PointF(origin[0] + cursorX + density, origin[1] + cursorY + density)
     }
 
     override fun onDraw(canvas: Canvas) {

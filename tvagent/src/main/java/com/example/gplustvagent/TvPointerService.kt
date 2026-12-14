@@ -1,7 +1,12 @@
 package com.example.gplustvagent
 
 import android.accessibilityservice.AccessibilityService
+import android.accessibilityservice.GestureDescription
 import android.content.Intent
+import android.graphics.Path
+import android.graphics.PointF
+import android.graphics.Rect
+import android.os.Build
 import android.os.Handler
 import android.os.Looper
 import android.view.WindowManager
@@ -52,6 +57,12 @@ internal class TvPointerService : AccessibilityService() {
                 cursor = view
             }
             PointerAction.MOVE -> (cursor ?: return false).move(x, y)
+            PointerAction.CLICK -> {
+                val view = cursor ?: return false
+                view.move(x, y)
+                val point = view.positionOnScreen() ?: return false
+                if (!clickAt(point)) return false
+            }
             PointerAction.STOP -> {
                 hidePointer()
                 return true
@@ -71,6 +82,35 @@ internal class TvPointerService : AccessibilityService() {
         } catch (_: IllegalArgumentException) {
             // The window manager may already have removed the overlay when the service stopped.
         }
+    }
+
+    private fun clickAt(point: PointF): Boolean {
+        val clicked = useNode(rootInActiveWindow) { root ->
+            clickNodeAt(root, point.x.toInt(), point.y.toInt(), Rect(), remainingDepth = 32)
+        }
+        if (clicked || Build.VERSION.SDK_INT < Build.VERSION_CODES.N) return clicked
+
+        val path = Path().apply { moveTo(point.x, point.y) }
+        val tap = GestureDescription.Builder()
+            .addStroke(GestureDescription.StrokeDescription(path, 0, 60))
+            .build()
+        return dispatchGesture(tap, null, null)
+    }
+
+    private fun clickNodeAt(node: AccessibilityNodeInfo, x: Int, y: Int, bounds: Rect, remainingDepth: Int): Boolean {
+        if (!node.isVisibleToUser || !node.isEnabled) return false
+        node.getBoundsInScreen(bounds)
+        if (!bounds.contains(x, y)) return false
+
+        if (remainingDepth > 0) {
+            for (index in node.childCount - 1 downTo 0) {
+                val clicked = useNode(node.getChild(index)) { child ->
+                    clickNodeAt(child, x, y, bounds, remainingDepth - 1)
+                }
+                if (clicked) return true
+            }
+        }
+        return node.isClickable && node.performAction(AccessibilityNodeInfo.ACTION_CLICK)
     }
 
     fun navigate(action: NavigationAction): Boolean = when (action) {

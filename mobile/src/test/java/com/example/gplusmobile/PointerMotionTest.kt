@@ -53,6 +53,12 @@ class PointerMotionTest {
     }
 
     @Test
+    fun mouseClickSetsThePrimaryButtonBitWithoutMovingThePointer() {
+        assertArrayEquals(byteArrayOf(1, 0, 0), DpadReports.mouse(0, 0, primaryDown = true))
+        assertArrayEquals(byteArrayOf(0, 0, 0), DpadReports.mouse(0, 0))
+    }
+
+    @Test
     fun mouseReportKeepsButtonsReleasedAndKeyboardReportsKeepTheirFormat() {
         assertArrayEquals(byteArrayOf(0, -127, 127), DpadReports.mouse(-900, 900))
         assertArrayEquals(byteArrayOf(0, 0, 0), DpadReports.neutralInput(DpadReports.MOUSE, bootMode = false))

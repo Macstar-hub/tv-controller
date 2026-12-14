@@ -67,7 +67,7 @@ class MainActivity : Activity() {
                 stopMousePad(remote?.mouseUnavailableReason ?: "Mouse Pad disconnected. Reconnect Bluetooth remote and try again.")
             } else if (!sentMouseMovement) {
                 sentMouseMovement = true
-                mouseStatus.text = "Bluetooth accepted motion. If no pointer appears, enter the TV IP and code to use Wi-Fi."
+                mouseStatus.text = "Press OK to click. If no pointer appears, enter the TV IP and code to use Wi-Fi."
             }
         }
     }
@@ -312,6 +312,10 @@ class MainActivity : Activity() {
             left to DpadKey.LEFT, right to DpadKey.RIGHT, ok to DpadKey.OK)
         for ((button, key) in keys) {
             button.setOnClickListener {
+                if (key == DpadKey.OK && (lanMousePad.enabled || gyroPointer.active)) {
+                    clickMousePad()
+                    return@setOnClickListener
+                }
                 val remote = bluetooth
                 if (remote != null) remote.send(key)
                 else bluetoothStatus.text = "Connect your TV through Bluetooth remote first."
@@ -571,8 +575,18 @@ class MainActivity : Activity() {
     private fun showMousePadActive() {
         mouseButton.text = "Mouse Pad · On"
         mouseButton.contentDescription = "Turn off Mouse Pad"
-        mouseStatus.text = "Rotate the phone to move the TV pointer."
+        mouseStatus.text = "Rotate the phone to move the TV pointer. Press OK to click."
         mouseStatus.visibility = View.VISIBLE
+    }
+
+    private fun clickMousePad() {
+        if (lanMousePad.enabled) {
+            lanMousePad.click { error ->
+                mouseStatus.text = error ?: "Rotate the phone to move the TV pointer. Press OK to click."
+            }
+        } else if (bluetooth?.clickMouse() != true) {
+            stopMousePad("Could not click over Bluetooth. Reconnect Bluetooth remote and try again.")
+        }
     }
 
     private fun stopMousePad(message: String? = null) {

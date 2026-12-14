@@ -12,6 +12,7 @@ internal class LanMousePad : AutoCloseable {
     private class Session(val tv: TvConnection, val onError: (String) -> Unit) {
         var ready = false
         var inFlight = false
+        var clickInFlight = false
         var x = 0
         var y = 0
         var lastSent = 0L
@@ -48,11 +49,37 @@ internal class LanMousePad : AutoCloseable {
         current.y = (current.y + y).coerceIn(-2048, 2048)
     }
 
+    fun click(onResult: (String?) -> Unit) {
+        val current = session ?: return
+        if (!current.ready || current.clickInFlight) return
+        current.clickInFlight = true
+        // Apply deltas that were waiting when OK was pressed before selecting the target.
+        val path = "/pointer/click/${current.x}/${current.y}"
+        current.x = 0
+        current.y = 0
+        worker.execute {
+            val status = request(current.tv, path)
+            main.post {
+                if (session !== current) return@post
+                current.clickInFlight = false
+                current.lastSent = SystemClock.elapsedRealtime()
+                onResult(when (status) {
+                    204 -> null
+                    404 -> "Install the updated GPlus TV Agent to click with Mouse Pad."
+                    422 -> "The TV could not click here. Move the pointer and try again."
+                    else -> errorMessage(status)
+                })
+            }
+        }
+    }
+
     private fun sendMotion() {
         val current = session ?: return
         if (!current.ready) return
         val now = SystemClock.elapsedRealtime()
-        if (!current.inFlight && (current.x != 0 || current.y != 0 || now - current.lastSent >= 1_000)) {
+        if (!current.inFlight && !current.clickInFlight &&
+            (current.x != 0 || current.y != 0 || now - current.lastSent >= 1_000)
+        ) {
             val path = "/pointer/move/${current.x}/${current.y}"
             current.x = 0
             current.y = 0

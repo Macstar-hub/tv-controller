@@ -8,7 +8,7 @@ import kotlin.concurrent.thread
 
 internal enum class NavigationAction { BACK, HOME, UP, DOWN, LEFT, RIGHT, OK }
 
-internal enum class PointerAction { START, MOVE, STOP }
+internal enum class PointerAction { START, MOVE, CLICK, STOP }
 
 internal data class VolumeReply(val status: String, val body: String)
 
@@ -72,11 +72,12 @@ internal class LanServer(
         val route = request.take(2).joinToString(" ")
         if (route == "GET /health") return reply(socket, "200 OK", "OK")
         val navigationAction = NAVIGATION_ROUTES[route]
-        val pointerMove = pointerMoveRoute.matchEntire(route)
+        val pointerMotion = pointerMotionRoute.matchEntire(route)
         val pointerAction = when {
             route == "POST /pointer/start" -> PointerAction.START
             route == "POST /pointer/stop" -> PointerAction.STOP
-            pointerMove != null -> PointerAction.MOVE
+            pointerMotion?.groupValues?.get(1) == "click" -> PointerAction.CLICK
+            pointerMotion != null -> PointerAction.MOVE
             else -> null
         }
         if (route !in CONTROL_ROUTES && navigationAction == null && pointerAction == null &&
@@ -94,14 +95,18 @@ internal class LanServer(
         if (server.isClosed) return
 
         if (pointerAction != null) {
-            val x = pointerMove?.groupValues?.get(1)?.toInt() ?: 0
-            val y = pointerMove?.groupValues?.get(2)?.toInt() ?: 0
+            val x = pointerMotion?.groupValues?.get(2)?.toInt() ?: 0
+            val y = pointerMotion?.groupValues?.get(3)?.toInt() ?: 0
             if (x !in -2048..2048 || y !in -2048..2048) {
                 return reply(socket, "400 Bad Request", "Pointer movement is out of range")
             }
             return when (onPointer(pointerAction, x, y)) {
                 true -> reply(socket, "204 No Content", "")
-                false -> reply(socket, "409 Conflict", "The TV pointer is unavailable")
+                false -> if (pointerAction == PointerAction.CLICK) {
+                    reply(socket, "422 Unprocessable Content", "Could not click at the TV pointer")
+                } else {
+                    reply(socket, "409 Conflict", "The TV pointer is unavailable")
+                }
                 null -> reply(socket, "428 Precondition Required", "Enable the GPlus TV Navigation accessibility service")
             }
         }
@@ -180,7 +185,7 @@ internal class LanServer(
 
     companion object {
         const val PORT = 8765
-        private val pointerMoveRoute = Regex("POST /pointer/move/(-?[0-9]{1,4})/(-?[0-9]{1,4})")
+        private val pointerMotionRoute = Regex("POST /pointer/(move|click)/(-?[0-9]{1,4})/(-?[0-9]{1,4})")
         private val volumeSetRoute = Regex("POST /volume/set/[0-9]{1,10}")
         private const val KEY_REPORT_ROUTE = "GET /diagnostics/keys"
         private val CONTROL_ROUTES = setOf(
