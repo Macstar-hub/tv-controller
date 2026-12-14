@@ -1,0 +1,91 @@
+-- Merging decision tree log ---
+manifest
+ADDED from /Users/mehranmoradi/Desktop/GPlusMessageBridge/mobile/src/main/AndroidManifest.xml:1:1-18:12
+INJECTED from /Users/mehranmoradi/Desktop/GPlusMessageBridge/mobile/src/main/AndroidManifest.xml:1:1-18:12
+INJECTED from /Users/mehranmoradi/Desktop/GPlusMessageBridge/mobile/src/main/AndroidManifest.xml:1:1-18:12
+INJECTED from /Users/mehranmoradi/Desktop/GPlusMessageBridge/mobile/src/main/AndroidManifest.xml:1:1-18:12
+	package
+		INJECTED from /Users/mehranmoradi/Desktop/GPlusMessageBridge/mobile/src/main/AndroidManifest.xml
+	android:versionName
+		INJECTED from /Users/mehranmoradi/Desktop/GPlusMessageBridge/mobile/src/main/AndroidManifest.xml
+	android:versionCode
+		INJECTED from /Users/mehranmoradi/Desktop/GPlusMessageBridge/mobile/src/main/AndroidManifest.xml
+	xmlns:android
+		ADDED from /Users/mehranmoradi/Desktop/GPlusMessageBridge/mobile/src/main/AndroidManifest.xml:1:11-69
+uses-permission#android.permission.INTERNET
+ADDED from /Users/mehranmoradi/Desktop/GPlusMessageBridge/mobile/src/main/AndroidManifest.xml:2:5-67
+	android:name
+		ADDED from /Users/mehranmoradi/Desktop/GPlusMessageBridge/mobile/src/main/AndroidManifest.xml:2:22-64
+uses-permission#android.permission.RECORD_AUDIO
+ADDED from /Users/mehranmoradi/Desktop/GPlusMessageBridge/mobile/src/main/AndroidManifest.xml:3:5-71
+	android:name
+		ADDED from /Users/mehranmoradi/Desktop/GPlusMessageBridge/mobile/src/main/AndroidManifest.xml:3:22-68
+uses-feature#android.hardware.microphone
+ADDED from /Users/mehranmoradi/Desktop/GPlusMessageBridge/mobile/src/main/AndroidManifest.xml:4:5-89
+	android:required
+		ADDED from /Users/mehranmoradi/Desktop/GPlusMessageBridge/mobile/src/main/AndroidManifest.xml:4:62-86
+	android:name
+		ADDED from /Users/mehranmoradi/Desktop/GPlusMessageBridge/mobile/src/main/AndroidManifest.xml:4:19-61
+uses-permission#android.permission.BLUETOOTH
+ADDED from /Users/mehranmoradi/Desktop/GPlusMessageBridge/mobile/src/main/AndroidManifest.xml:5:5-68
+	android:name
+		ADDED from /Users/mehranmoradi/Desktop/GPlusMessageBridge/mobile/src/main/AndroidManifest.xml:5:22-65
+uses-permission#android.permission.BLUETOOTH_ADMIN
+ADDED from /Users/mehranmoradi/Desktop/GPlusMessageBridge/mobile/src/main/AndroidManifest.xml:6:5-74
+	android:name
+		ADDED from /Users/mehranmoradi/Desktop/GPlusMessageBridge/mobile/src/main/AndroidManifest.xml:6:22-71
+uses-permission#android.permission.BLUETOOTH_CONNECT
+ADDED from /Users/mehranmoradi/Desktop/GPlusMessageBridge/mobile/src/main/AndroidManifest.xml:7:5-76
+	android:name
+		ADDED from /Users/mehranmoradi/Desktop/GPlusMessageBridge/mobile/src/main/AndroidManifest.xml:7:22-73
+uses-permission#android.permission.BLUETOOTH_ADVERTISE
+ADDED from /Users/mehranmoradi/Desktop/GPlusMessageBridge/mobile/src/main/AndroidManifest.xml:8:5-78
+	android:name
+		ADDED from /Users/mehranmoradi/Desktop/GPlusMessageBridge/mobile/src/main/AndroidManifest.xml:8:22-75
+uses-feature#android.hardware.bluetooth
+ADDED from /Users/mehranmoradi/Desktop/GPlusMessageBridge/mobile/src/main/AndroidManifest.xml:9:5-88
+	android:required
+		ADDED from /Users/mehranmoradi/Desktop/GPlusMessageBridge/mobile/src/main/AndroidManifest.xml:9:61-85
+	android:name
+		ADDED from /Users/mehranmoradi/Desktop/GPlusMessageBridge/mobile/src/main/AndroidManifest.xml:9:19-60
+application
+ADDED from /Users/mehranmoradi/Desktop/GPlusMessageBridge/mobile/src/main/AndroidManifest.xml:10:5-17:19
+INJECTED from /Users/mehranmoradi/Desktop/GPlusMessageBridge/mobile/src/main/AndroidManifest.xml:10:5-17:19
+	android:extractNativeLibs
+		INJECTED from /Users/mehranmoradi/Desktop/GPlusMessageBridge/mobile/src/main/AndroidManifest.xml
+	android:label
+		ADDED from /Users/mehranmoradi/Desktop/GPlusMessageBridge/mobile/src/main/AndroidManifest.xml:10:128-160
+	android:roundIcon
+		ADDED from /Users/mehranmoradi/Desktop/GPlusMessageBridge/mobile/src/main/AndroidManifest.xml:10:53-92
+	android:icon
+		ADDED from /Users/mehranmoradi/Desktop/GPlusMessageBridge/mobile/src/main/AndroidManifest.xml:10:18-52
+	android:theme
+		ADDED from /Users/mehranmoradi/Desktop/GPlusMessageBridge/mobile/src/main/AndroidManifest.xml:10:93-127
+	android:usesCleartextTraffic
+		ADDED from /Users/mehranmoradi/Desktop/GPlusMessageBridge/mobile/src/main/AndroidManifest.xml:10:161-196
+activity#com.example.gplusmobile.MainActivity
+ADDED from /Users/mehranmoradi/Desktop/GPlusMessageBridge/mobile/src/main/AndroidManifest.xml:11:9-16:20
+	android:exported
+		ADDED from /Users/mehranmoradi/Desktop/GPlusMessageBridge/mobile/src/main/AndroidManifest.xml:14:13-36
+	android:configChanges
+		ADDED from /Users/mehranmoradi/Desktop/GPlusMessageBridge/mobile/src/main/AndroidManifest.xml:13:13-91
+	android:name
+		ADDED from /Users/mehranmoradi/Desktop/GPlusMessageBridge/mobile/src/main/AndroidManifest.xml:12:13-41
+intent-filter#action:name:android.intent.action.MAIN+category:name:android.intent.category.LAUNCHER
+ADDED from /Users/mehranmoradi/Desktop/GPlusMessageBridge/mobile/src/main/AndroidManifest.xml:15:13-156
+action#android.intent.action.MAIN
+ADDED from /Users/mehranmoradi/Desktop/GPlusMessageBridge/mobile/src/main/AndroidManifest.xml:15:28-80
+	android:name
+		ADDED from /Users/mehranmoradi/Desktop/GPlusMessageBridge/mobile/src/main/AndroidManifest.xml:15:36-77
+category#android.intent.category.LAUNCHER
+ADDED from /Users/mehranmoradi/Desktop/GPlusMessageBridge/mobile/src/main/AndroidManifest.xml:15:80-140
+	android:name
+		ADDED from /Users/mehranmoradi/Desktop/GPlusMessageBridge/mobile/src/main/AndroidManifest.xml:15:90-137
+uses-sdk
+INJECTED from /Users/mehranmoradi/Desktop/GPlusMessageBridge/mobile/src/main/AndroidManifest.xml reason: use-sdk injection requested
+INJECTED from /Users/mehranmoradi/Desktop/GPlusMessageBridge/mobile/src/main/AndroidManifest.xml
+INJECTED from /Users/mehranmoradi/Desktop/GPlusMessageBridge/mobile/src/main/AndroidManifest.xml
+	android:targetSdkVersion
+		INJECTED from /Users/mehranmoradi/Desktop/GPlusMessageBridge/mobile/src/main/AndroidManifest.xml
+	android:minSdkVersion
+		INJECTED from /Users/mehranmoradi/Desktop/GPlusMessageBridge/mobile/src/main/AndroidManifest.xml

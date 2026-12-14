@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<testsuite name="com.example.gplusmobile.PointerMotionTest" tests="6" skipped="0" failures="0" errors="0" timestamp="2026-12-14T16:46:03" hostname="macs-MacBook-Air.local" time="0.002">
+  <properties/>
+  <testcase name="combinesFastSamplesAndLimitsDeltaToOneSignedByte" classname="com.example.gplusmobile.PointerMotionTest" time="0.001"/>
+  <testcase name="portraitMapsGyroscopeRotationToRelativeMouseMovement" classname="com.example.gplusmobile.PointerMotionTest" time="0.0"/>
+  <testcase name="mouseReportKeepsButtonsReleasedAndKeyboardReportsKeepTheirFormat" classname="com.example.gplusmobile.PointerMotionTest" time="0.0"/>
+  <testcase name="bootMouseAndReportModeSystemControlShareAnIdButHaveDifferentPayloads" classname="com.example.gplusmobile.PointerMotionTest" time="0.001"/>
+  <testcase name="landscapeRemapsAxesAndChangingOrientationClearsMovement" classname="com.example.gplusmobile.PointerMotionTest" time="0.0"/>
+  <testcase name="ignoresDriftAndDoesNotJumpAfterSensorGap" classname="com.example.gplusmobile.PointerMotionTest" time="0.0"/>
+  <system-out><![CDATA[]]></system-out>
+  <system-err><![CDATA[]]></system-err>
+</testsuite>

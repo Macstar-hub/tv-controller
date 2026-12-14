@@ -1,0 +1,26 @@
+[
+    {
+        "merged": "/Users/mehranmoradi/.gradle/daemon/8.12/com.example.gplustvagent-debug-4:/drawable-nodpi_ic_launcher_logo.png.flat",
+        "source": "/Users/mehranmoradi/.gradle/daemon/8.12/com.example.gplustvagent-main-6:/drawable-nodpi/ic_launcher_logo.png"
+    },
+    {
+        "merged": "/Users/mehranmoradi/.gradle/daemon/8.12/com.example.gplustvagent-debug-4:/xml_tv_pointer_service.xml.flat",
+        "source": "/Users/mehranmoradi/.gradle/daemon/8.12/com.example.gplustvagent-main-6:/xml/tv_pointer_service.xml"
+    },
+    {
+        "merged": "/Users/mehranmoradi/.gradle/daemon/8.12/com.example.gplustvagent-debug-4:/drawable_tv_banner.xml.flat",
+        "source": "/Users/mehranmoradi/.gradle/daemon/8.12/com.example.gplustvagent-main-6:/drawable/tv_banner.xml"
+    },
+    {
+        "merged": "com.example.gplustvagent-debug-4:/xml_tv_pointer_service.xml.flat",
+        "source": "com.example.gplustvagent-main-6:/xml/tv_pointer_service.xml"
+    },
+    {
+        "merged": "/Users/mehranmoradi/.gradle/daemon/8.12/com.example.gplustvagent-debug-4:/mipmap-anydpi-v26_ic_launcher.xml.flat",
+        "source": "/Users/mehranmoradi/.gradle/daemon/8.12/com.example.gplustvagent-main-6:/mipmap-anydpi-v26/ic_launcher.xml"
+    },
+    {
+        "merged": "/Users/mehranmoradi/.gradle/daemon/8.12/com.example.gplustvagent-debug-4:/drawable_ic_launcher_foreground.xml.flat",
+        "source": "/Users/mehranmoradi/.gradle/daemon/8.12/com.example.gplustvagent-main-6:/drawable/ic_launcher_foreground.xml"
+    }
+]

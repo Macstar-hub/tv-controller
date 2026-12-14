@@ -1,0 +1,58 @@
+{
+    "logs": [
+        {
+            "outputFile": "/Users/mehranmoradi/.gradle/daemon/8.12/com.example.gplusmobile-debug-4:/values_values.arsc.flat",
+            "map": [
+                {
+                    "source": "/Users/mehranmoradi/Desktop/GPlusMessageBridge/mobile/src/main/res/values/launcher_icon.xml",
+                    "from": {
+                        "startLines": "2",
+                        "startColumns": "4",
+                        "startOffsets": "55",
+                        "endColumns": "76",
+                        "endOffsets": "127"
+                    }
+                }
+            ]
+        },
+        {
+            "outputFile": "com.example.gplusmobile-debug-4:/values_values.arsc.flat",
+            "map": [
+                {
+                    "source": "/Users/mehranmoradi/Desktop/GPlusMessageBridge/mobile/src/main/res/values/remote_theme.xml",
+                    "from": {
+                        "startLines": "8,2,5,4,3,9,7,6,11",
+                        "startColumns": "4,4,4,4,4,4,4,4,4",
+                        "startOffsets": "345,55,199,154,107,393,294,248,444",
+                        "endLines": "8,2,5,4,3,9,7,6,17",
+                        "endColumns": "47,51,48,44,46,49,50,45,12",
+                        "endOffsets": "388,102,243,194,149,438,340,289,899"
+                    },
+                    "to": {
+                        "startLines": "2,3,4,5,6,7,8,9,11",
+                        "startColumns": "4,4,4,4,4,4,4,4,4",
+                        "startOffsets": "55,103,155,204,249,296,346,397,520",
+                        "endLines": "2,3,4,5,6,7,8,9,17",
+                        "endColumns": "47,51,48,44,46,49,50,45,12",
+                        "endOffsets": "98,150,199,244,291,341,392,438,975"
+                    }
+                },
+                {
+                    "source": "/Users/mehranmoradi/Desktop/GPlusMessageBridge/mobile/src/main/res/values/launcher_icon.xml",
+                    "from": {
+                        "startLines": "-1",
+                        "startColumns": "-1",
+                        "startOffsets": "-1"
+                    },
+                    "to": {
+                        "startLines": "10",
+                        "startColumns": "4",
+                        "startOffsets": "443",
+                        "endColumns": "76",
+                        "endOffsets": "515"
+                    }
+                }
+            ]
+        }
+    ]
+}

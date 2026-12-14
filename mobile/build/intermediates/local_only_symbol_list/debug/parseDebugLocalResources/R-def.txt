@@ -1,0 +1,14 @@
+R_DEF: Internal format may change without notice
+local
+color remote_accent
+color remote_background
+color remote_divider
+color remote_key
+color remote_panel
+color remote_ripple
+color remote_secondary
+color remote_text
+drawable ic_launcher_foreground
+drawable ic_launcher_logo
+mipmap ic_launcher
+style RemoteTheme

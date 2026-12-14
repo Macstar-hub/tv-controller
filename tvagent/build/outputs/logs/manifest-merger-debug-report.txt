@@ -1,0 +1,125 @@
+-- Merging decision tree log ---
+manifest
+ADDED from /Users/mehranmoradi/Desktop/GPlusMessageBridge/tvagent/src/main/AndroidManifest.xml:1:1-36:12
+INJECTED from /Users/mehranmoradi/Desktop/GPlusMessageBridge/tvagent/src/main/AndroidManifest.xml:1:1-36:12
+INJECTED from /Users/mehranmoradi/Desktop/GPlusMessageBridge/tvagent/src/main/AndroidManifest.xml:1:1-36:12
+INJECTED from /Users/mehranmoradi/Desktop/GPlusMessageBridge/tvagent/src/main/AndroidManifest.xml:1:1-36:12
+	package
+		INJECTED from /Users/mehranmoradi/Desktop/GPlusMessageBridge/tvagent/src/main/AndroidManifest.xml
+	android:versionName
+		INJECTED from /Users/mehranmoradi/Desktop/GPlusMessageBridge/tvagent/src/main/AndroidManifest.xml
+	android:versionCode
+		INJECTED from /Users/mehranmoradi/Desktop/GPlusMessageBridge/tvagent/src/main/AndroidManifest.xml
+	xmlns:android
+		ADDED from /Users/mehranmoradi/Desktop/GPlusMessageBridge/tvagent/src/main/AndroidManifest.xml:1:11-69
+uses-permission#android.permission.INTERNET
+ADDED from /Users/mehranmoradi/Desktop/GPlusMessageBridge/tvagent/src/main/AndroidManifest.xml:2:5-67
+	android:name
+		ADDED from /Users/mehranmoradi/Desktop/GPlusMessageBridge/tvagent/src/main/AndroidManifest.xml:2:22-64
+uses-permission#android.permission.ACCESS_NETWORK_STATE
+ADDED from /Users/mehranmoradi/Desktop/GPlusMessageBridge/tvagent/src/main/AndroidManifest.xml:3:5-79
+	android:name
+		ADDED from /Users/mehranmoradi/Desktop/GPlusMessageBridge/tvagent/src/main/AndroidManifest.xml:3:22-76
+uses-permission#android.permission.FOREGROUND_SERVICE
+ADDED from /Users/mehranmoradi/Desktop/GPlusMessageBridge/tvagent/src/main/AndroidManifest.xml:4:5-77
+	android:name
+		ADDED from /Users/mehranmoradi/Desktop/GPlusMessageBridge/tvagent/src/main/AndroidManifest.xml:4:22-74
+uses-permission#android.permission.FOREGROUND_SERVICE_CONNECTED_DEVICE
+ADDED from /Users/mehranmoradi/Desktop/GPlusMessageBridge/tvagent/src/main/AndroidManifest.xml:5:5-94
+	android:name
+		ADDED from /Users/mehranmoradi/Desktop/GPlusMessageBridge/tvagent/src/main/AndroidManifest.xml:5:22-91
+uses-permission#android.permission.CHANGE_NETWORK_STATE
+ADDED from /Users/mehranmoradi/Desktop/GPlusMessageBridge/tvagent/src/main/AndroidManifest.xml:6:5-79
+	android:name
+		ADDED from /Users/mehranmoradi/Desktop/GPlusMessageBridge/tvagent/src/main/AndroidManifest.xml:6:22-76
+uses-permission#android.permission.MODIFY_AUDIO_SETTINGS
+ADDED from /Users/mehranmoradi/Desktop/GPlusMessageBridge/tvagent/src/main/AndroidManifest.xml:7:5-80
+	android:name
+		ADDED from /Users/mehranmoradi/Desktop/GPlusMessageBridge/tvagent/src/main/AndroidManifest.xml:7:22-77
+uses-feature#android.hardware.touchscreen
+ADDED from /Users/mehranmoradi/Desktop/GPlusMessageBridge/tvagent/src/main/AndroidManifest.xml:8:5-90
+	android:required
+		ADDED from /Users/mehranmoradi/Desktop/GPlusMessageBridge/tvagent/src/main/AndroidManifest.xml:8:63-87
+	android:name
+		ADDED from /Users/mehranmoradi/Desktop/GPlusMessageBridge/tvagent/src/main/AndroidManifest.xml:8:19-62
+application
+ADDED from /Users/mehranmoradi/Desktop/GPlusMessageBridge/tvagent/src/main/AndroidManifest.xml:9:5-35:19
+INJECTED from /Users/mehranmoradi/Desktop/GPlusMessageBridge/tvagent/src/main/AndroidManifest.xml:9:5-35:19
+	android:extractNativeLibs
+		INJECTED from /Users/mehranmoradi/Desktop/GPlusMessageBridge/tvagent/src/main/AndroidManifest.xml
+	android:label
+		ADDED from /Users/mehranmoradi/Desktop/GPlusMessageBridge/tvagent/src/main/AndroidManifest.xml:9:148-178
+	android:icon
+		ADDED from /Users/mehranmoradi/Desktop/GPlusMessageBridge/tvagent/src/main/AndroidManifest.xml:9:18-52
+	android:banner
+		ADDED from /Users/mehranmoradi/Desktop/GPlusMessageBridge/tvagent/src/main/AndroidManifest.xml:9:53-89
+	android:theme
+		ADDED from /Users/mehranmoradi/Desktop/GPlusMessageBridge/tvagent/src/main/AndroidManifest.xml:9:90-147
+	android:usesCleartextTraffic
+		ADDED from /Users/mehranmoradi/Desktop/GPlusMessageBridge/tvagent/src/main/AndroidManifest.xml:9:179-214
+activity#com.example.gplustvagent.MainActivity
+ADDED from /Users/mehranmoradi/Desktop/GPlusMessageBridge/tvagent/src/main/AndroidManifest.xml:10:9-16:20
+	android:exported
+		ADDED from /Users/mehranmoradi/Desktop/GPlusMessageBridge/tvagent/src/main/AndroidManifest.xml:10:48-71
+	android:name
+		ADDED from /Users/mehranmoradi/Desktop/GPlusMessageBridge/tvagent/src/main/AndroidManifest.xml:10:19-47
+intent-filter#action:name:android.intent.action.MAIN+category:name:android.intent.category.LAUNCHER+category:name:android.intent.category.LEANBACK_LAUNCHER
+ADDED from /Users/mehranmoradi/Desktop/GPlusMessageBridge/tvagent/src/main/AndroidManifest.xml:11:13-15:29
+action#android.intent.action.MAIN
+ADDED from /Users/mehranmoradi/Desktop/GPlusMessageBridge/tvagent/src/main/AndroidManifest.xml:12:17-69
+	android:name
+		ADDED from /Users/mehranmoradi/Desktop/GPlusMessageBridge/tvagent/src/main/AndroidManifest.xml:12:25-66
+category#android.intent.category.LAUNCHER
+ADDED from /Users/mehranmoradi/Desktop/GPlusMessageBridge/tvagent/src/main/AndroidManifest.xml:13:17-77
+	android:name
+		ADDED from /Users/mehranmoradi/Desktop/GPlusMessageBridge/tvagent/src/main/AndroidManifest.xml:13:27-74
+category#android.intent.category.LEANBACK_LAUNCHER
+ADDED from /Users/mehranmoradi/Desktop/GPlusMessageBridge/tvagent/src/main/AndroidManifest.xml:14:17-86
+	android:name
+		ADDED from /Users/mehranmoradi/Desktop/GPlusMessageBridge/tvagent/src/main/AndroidManifest.xml:14:27-83
+activity#com.example.gplustvagent.RemoteKeyTestActivity
+ADDED from /Users/mehranmoradi/Desktop/GPlusMessageBridge/tvagent/src/main/AndroidManifest.xml:17:9-84
+	android:exported
+		ADDED from /Users/mehranmoradi/Desktop/GPlusMessageBridge/tvagent/src/main/AndroidManifest.xml:17:57-81
+	android:name
+		ADDED from /Users/mehranmoradi/Desktop/GPlusMessageBridge/tvagent/src/main/AndroidManifest.xml:17:19-56
+service#com.example.gplustvagent.TvPointerService
+ADDED from /Users/mehranmoradi/Desktop/GPlusMessageBridge/tvagent/src/main/AndroidManifest.xml:18:9-29:19
+	android:label
+		ADDED from /Users/mehranmoradi/Desktop/GPlusMessageBridge/tvagent/src/main/AndroidManifest.xml:21:13-58
+	android:exported
+		ADDED from /Users/mehranmoradi/Desktop/GPlusMessageBridge/tvagent/src/main/AndroidManifest.xml:20:13-36
+	android:permission
+		ADDED from /Users/mehranmoradi/Desktop/GPlusMessageBridge/tvagent/src/main/AndroidManifest.xml:22:13-79
+	android:name
+		ADDED from /Users/mehranmoradi/Desktop/GPlusMessageBridge/tvagent/src/main/AndroidManifest.xml:19:13-45
+intent-filter#action:name:android.accessibilityservice.AccessibilityService
+ADDED from /Users/mehranmoradi/Desktop/GPlusMessageBridge/tvagent/src/main/AndroidManifest.xml:23:13-25:29
+action#android.accessibilityservice.AccessibilityService
+ADDED from /Users/mehranmoradi/Desktop/GPlusMessageBridge/tvagent/src/main/AndroidManifest.xml:24:17-92
+	android:name
+		ADDED from /Users/mehranmoradi/Desktop/GPlusMessageBridge/tvagent/src/main/AndroidManifest.xml:24:25-89
+meta-data#android.accessibilityservice
+ADDED from /Users/mehranmoradi/Desktop/GPlusMessageBridge/tvagent/src/main/AndroidManifest.xml:26:13-28:62
+	android:resource
+		ADDED from /Users/mehranmoradi/Desktop/GPlusMessageBridge/tvagent/src/main/AndroidManifest.xml:28:17-59
+	android:name
+		ADDED from /Users/mehranmoradi/Desktop/GPlusMessageBridge/tvagent/src/main/AndroidManifest.xml:27:17-60
+service#com.example.gplustvagent.TvBridgeService
+ADDED from /Users/mehranmoradi/Desktop/GPlusMessageBridge/tvagent/src/main/AndroidManifest.xml:30:9-34:44
+	android:exported
+		ADDED from /Users/mehranmoradi/Desktop/GPlusMessageBridge/tvagent/src/main/AndroidManifest.xml:32:13-37
+	android:stopWithTask
+		ADDED from /Users/mehranmoradi/Desktop/GPlusMessageBridge/tvagent/src/main/AndroidManifest.xml:34:13-41
+	android:foregroundServiceType
+		ADDED from /Users/mehranmoradi/Desktop/GPlusMessageBridge/tvagent/src/main/AndroidManifest.xml:33:13-60
+	android:name
+		ADDED from /Users/mehranmoradi/Desktop/GPlusMessageBridge/tvagent/src/main/AndroidManifest.xml:31:13-44
+uses-sdk
+INJECTED from /Users/mehranmoradi/Desktop/GPlusMessageBridge/tvagent/src/main/AndroidManifest.xml reason: use-sdk injection requested
+INJECTED from /Users/mehranmoradi/Desktop/GPlusMessageBridge/tvagent/src/main/AndroidManifest.xml
+INJECTED from /Users/mehranmoradi/Desktop/GPlusMessageBridge/tvagent/src/main/AndroidManifest.xml
+	android:targetSdkVersion
+		INJECTED from /Users/mehranmoradi/Desktop/GPlusMessageBridge/tvagent/src/main/AndroidManifest.xml
+	android:minSdkVersion
+		INJECTED from /Users/mehranmoradi/Desktop/GPlusMessageBridge/tvagent/src/main/AndroidManifest.xml

@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <item name="ic_launcher" type="mipmap">@drawable/ic_launcher_logo</item>
+    <string name="pointer_service_description">Handles Back, Home, arrows, and OK while TV Agent is running. Uses the active window to move or activate focus. It does not send window content to your phone.</string>
+    <string name="pointer_service_label">GPlus TV Navigation</string>
+</resources>

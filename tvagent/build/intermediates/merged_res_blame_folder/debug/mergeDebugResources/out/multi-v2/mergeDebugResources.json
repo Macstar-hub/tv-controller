@@ -1,0 +1,56 @@
+{
+    "logs": [
+        {
+            "outputFile": "com.example.gplustvagent-debug-4:/values_values.arsc.flat",
+            "map": [
+                {
+                    "source": "/Users/mehranmoradi/Desktop/GPlusMessageBridge/tvagent/src/main/res/values/launcher_icon.xml",
+                    "from": {
+                        "startLines": "-1",
+                        "startColumns": "-1",
+                        "startOffsets": "-1"
+                    },
+                    "to": {
+                        "startLines": "2",
+                        "startColumns": "4",
+                        "startOffsets": "55",
+                        "endColumns": "76",
+                        "endOffsets": "127"
+                    }
+                },
+                {
+                    "source": "/Users/mehranmoradi/Desktop/GPlusMessageBridge/tvagent/src/main/res/values/pointer_strings.xml",
+                    "from": {
+                        "startLines": "3,-1",
+                        "startColumns": "4,-1",
+                        "startOffsets": "125,-1",
+                        "endColumns": "214,-1",
+                        "endOffsets": "335,-1"
+                    },
+                    "to": {
+                        "startLines": "3,4",
+                        "startColumns": "4,4",
+                        "startOffsets": "132,347",
+                        "endColumns": "214,69",
+                        "endOffsets": "342,412"
+                    }
+                }
+            ]
+        },
+        {
+            "outputFile": "/Users/mehranmoradi/.gradle/daemon/8.12/com.example.gplustvagent-debug-4:/values_values.arsc.flat",
+            "map": [
+                {
+                    "source": "/Users/mehranmoradi/Desktop/GPlusMessageBridge/tvagent/src/main/res/values/launcher_icon.xml",
+                    "from": {
+                        "startLines": "2",
+                        "startColumns": "4",
+                        "startOffsets": "55",
+                        "endColumns": "76",
+                        "endOffsets": "127"
+                    }
+                }
+            ]
+        }
+    ]
+}

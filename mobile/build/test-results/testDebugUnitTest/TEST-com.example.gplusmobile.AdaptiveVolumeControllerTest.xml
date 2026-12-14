@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<testsuite name="com.example.gplusmobile.AdaptiveVolumeControllerTest" tests="10" skipped="0" failures="0" errors="0" timestamp="2026-12-14T16:46:03" hostname="macs-MacBook-Air.local" time="0.012">
+  <properties/>
+  <testcase name="thresholdsAreStrictAndCooldownPreventsAnImmediateReversal" classname="com.example.gplusmobile.AdaptiveVolumeControllerTest" time="0.01"/>
+  <testcase name="permissionFailureLeavesManualModeWithAnExplicitError" classname="com.example.gplusmobile.AdaptiveVolumeControllerTest" time="0.0"/>
+  <testcase name="quietIsExclusiveAndRequiresNativeVolumeSix" classname="com.example.gplusmobile.AdaptiveVolumeControllerTest" time="0.0"/>
+  <testcase name="adaptiveMustBeExplicitlyEnabledAndStartsWithFreshCalibration" classname="com.example.gplusmobile.AdaptiveVolumeControllerTest" time="0.0"/>
+  <testcase name="sessionUsesMedianBaselineAndSmoothsWithEma" classname="com.example.gplusmobile.AdaptiveVolumeControllerTest" time="0.0"/>
+  <testcase name="medianRejectsTransientsAndSupportsEvenWindows" classname="com.example.gplusmobile.AdaptiveVolumeControllerTest" time="0.0"/>
+  <testcase name="missingTvStatePreventsCalibrationOrCommandsAndDisconnectClearsStaleVolume" classname="com.example.gplusmobile.AdaptiveVolumeControllerTest" time="0.0"/>
+  <testcase name="pcmRmsAndDecibels" classname="com.example.gplusmobile.AdaptiveVolumeControllerTest" time="0.0"/>
+  <testcase name="aManualTvChangeStopsAdaptiveAndKeepsTheUsersLevel" classname="com.example.gplusmobile.AdaptiveVolumeControllerTest" time="0.0"/>
+  <testcase name="controllerHonorsConfiguredAndAdvertisedVolumeLimits" classname="com.example.gplusmobile.AdaptiveVolumeControllerTest" time="0.0"/>
+  <system-out><![CDATA[]]></system-out>
+  <system-err><![CDATA[]]></system-err>
+</testsuite>

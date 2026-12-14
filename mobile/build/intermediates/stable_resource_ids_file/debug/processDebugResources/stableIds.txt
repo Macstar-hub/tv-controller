@@ -1,0 +1,12 @@
+com.example.gplusmobile:drawable/ic_launcher_logo = 0x7f020001
+com.example.gplusmobile:mipmap/ic_launcher = 0x7f030000
+com.example.gplusmobile:drawable/ic_launcher_foreground = 0x7f020000
+com.example.gplusmobile:color/remote_divider = 0x7f010002
+com.example.gplusmobile:color/remote_text = 0x7f010007
+com.example.gplusmobile:color/remote_panel = 0x7f010004
+com.example.gplusmobile:style/RemoteTheme = 0x7f040000
+com.example.gplusmobile:color/remote_key = 0x7f010003
+com.example.gplusmobile:color/remote_secondary = 0x7f010006
+com.example.gplusmobile:color/remote_ripple = 0x7f010005
+com.example.gplusmobile:color/remote_background = 0x7f010001
+com.example.gplusmobile:color/remote_accent = 0x7f010000

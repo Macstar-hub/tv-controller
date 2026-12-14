@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <color name="remote_background">#101015</color>
+    <color name="remote_panel">#1A1A22</color>
+    <color name="remote_key">#39222C</color>
+    <color name="remote_divider">#57414C</color>
+    <color name="remote_text">#FAF3F6</color>
+    <color name="remote_secondary">#CFBEC7</color>
+    <color name="remote_accent">#FFA7C6</color>
+    <color name="remote_ripple">#66FFA7C6</color>
+
+    <style name="RemoteTheme" parent="android:style/Theme.Material.NoActionBar">
+        <item name="android:windowBackground">@color/remote_background</item>
+        <item name="android:statusBarColor">@color/remote_background</item>
+        <item name="android:navigationBarColor">@color/remote_background</item>
+        <item name="android:windowLightStatusBar">false</item>
+        <item name="android:colorAccent">@color/remote_accent</item>
+    </style>
+</resources>

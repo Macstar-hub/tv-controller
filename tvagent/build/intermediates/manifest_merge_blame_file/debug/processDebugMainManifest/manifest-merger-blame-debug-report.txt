@@ -1,0 +1,114 @@
+1<?xml version="1.0" encoding="utf-8"?>
+2<manifest xmlns:android="http://schemas.android.com/apk/res/android"
+3    package="com.example.gplustvagent"
+4    android:versionCode="1"
+5    android:versionName="0.1" >
+6
+7    <uses-sdk
+8        android:minSdkVersion="23"
+9        android:targetSdkVersion="28" />
+10
+11    <uses-permission android:name="android.permission.INTERNET" />
+11-->/Users/mehranmoradi/Desktop/GPlusMessageBridge/tvagent/src/main/AndroidManifest.xml:2:5-67
+11-->/Users/mehranmoradi/Desktop/GPlusMessageBridge/tvagent/src/main/AndroidManifest.xml:2:22-64
+12    <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
+12-->/Users/mehranmoradi/Desktop/GPlusMessageBridge/tvagent/src/main/AndroidManifest.xml:3:5-79
+12-->/Users/mehranmoradi/Desktop/GPlusMessageBridge/tvagent/src/main/AndroidManifest.xml:3:22-76
+13    <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
+13-->/Users/mehranmoradi/Desktop/GPlusMessageBridge/tvagent/src/main/AndroidManifest.xml:4:5-77
+13-->/Users/mehranmoradi/Desktop/GPlusMessageBridge/tvagent/src/main/AndroidManifest.xml:4:22-74
+14    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_CONNECTED_DEVICE" />
+14-->/Users/mehranmoradi/Desktop/GPlusMessageBridge/tvagent/src/main/AndroidManifest.xml:5:5-94
+14-->/Users/mehranmoradi/Desktop/GPlusMessageBridge/tvagent/src/main/AndroidManifest.xml:5:22-91
+15    <uses-permission android:name="android.permission.CHANGE_NETWORK_STATE" />
+15-->/Users/mehranmoradi/Desktop/GPlusMessageBridge/tvagent/src/main/AndroidManifest.xml:6:5-79
+15-->/Users/mehranmoradi/Desktop/GPlusMessageBridge/tvagent/src/main/AndroidManifest.xml:6:22-76
+16    <uses-permission android:name="android.permission.MODIFY_AUDIO_SETTINGS" />
+16-->/Users/mehranmoradi/Desktop/GPlusMessageBridge/tvagent/src/main/AndroidManifest.xml:7:5-80
+16-->/Users/mehranmoradi/Desktop/GPlusMessageBridge/tvagent/src/main/AndroidManifest.xml:7:22-77
+17
+18    <uses-feature
+18-->/Users/mehranmoradi/Desktop/GPlusMessageBridge/tvagent/src/main/AndroidManifest.xml:8:5-90
+19        android:name="android.hardware.touchscreen"
+19-->/Users/mehranmoradi/Desktop/GPlusMessageBridge/tvagent/src/main/AndroidManifest.xml:8:19-62
+20        android:required="false" />
+20-->/Users/mehranmoradi/Desktop/GPlusMessageBridge/tvagent/src/main/AndroidManifest.xml:8:63-87
+21
+22    <application
+22-->/Users/mehranmoradi/Desktop/GPlusMessageBridge/tvagent/src/main/AndroidManifest.xml:9:5-35:19
+23        android:banner="@drawable/tv_banner"
+23-->/Users/mehranmoradi/Desktop/GPlusMessageBridge/tvagent/src/main/AndroidManifest.xml:9:53-89
+24        android:debuggable="true"
+25        android:extractNativeLibs="false"
+26        android:icon="@mipmap/ic_launcher"
+26-->/Users/mehranmoradi/Desktop/GPlusMessageBridge/tvagent/src/main/AndroidManifest.xml:9:18-52
+27        android:label="GPlus TV Agent"
+27-->/Users/mehranmoradi/Desktop/GPlusMessageBridge/tvagent/src/main/AndroidManifest.xml:9:148-178
+28        android:theme="@android:style/Theme.Material.NoActionBar"
+28-->/Users/mehranmoradi/Desktop/GPlusMessageBridge/tvagent/src/main/AndroidManifest.xml:9:90-147
+29        android:usesCleartextTraffic="true" >
+29-->/Users/mehranmoradi/Desktop/GPlusMessageBridge/tvagent/src/main/AndroidManifest.xml:9:179-214
+30        <activity
+30-->/Users/mehranmoradi/Desktop/GPlusMessageBridge/tvagent/src/main/AndroidManifest.xml:10:9-16:20
+31            android:name="com.example.gplustvagent.MainActivity"
+31-->/Users/mehranmoradi/Desktop/GPlusMessageBridge/tvagent/src/main/AndroidManifest.xml:10:19-47
+32            android:exported="true" >
+32-->/Users/mehranmoradi/Desktop/GPlusMessageBridge/tvagent/src/main/AndroidManifest.xml:10:48-71
+33            <intent-filter>
+33-->/Users/mehranmoradi/Desktop/GPlusMessageBridge/tvagent/src/main/AndroidManifest.xml:11:13-15:29
+34                <action android:name="android.intent.action.MAIN" />
+34-->/Users/mehranmoradi/Desktop/GPlusMessageBridge/tvagent/src/main/AndroidManifest.xml:12:17-69
+34-->/Users/mehranmoradi/Desktop/GPlusMessageBridge/tvagent/src/main/AndroidManifest.xml:12:25-66
+35
+36                <category android:name="android.intent.category.LAUNCHER" />
+36-->/Users/mehranmoradi/Desktop/GPlusMessageBridge/tvagent/src/main/AndroidManifest.xml:13:17-77
+36-->/Users/mehranmoradi/Desktop/GPlusMessageBridge/tvagent/src/main/AndroidManifest.xml:13:27-74
+37                <category android:name="android.intent.category.LEANBACK_LAUNCHER" />
+37-->/Users/mehranmoradi/Desktop/GPlusMessageBridge/tvagent/src/main/AndroidManifest.xml:14:17-86
+37-->/Users/mehranmoradi/Desktop/GPlusMessageBridge/tvagent/src/main/AndroidManifest.xml:14:27-83
+38            </intent-filter>
+39        </activity>
+40        <activity
+40-->/Users/mehranmoradi/Desktop/GPlusMessageBridge/tvagent/src/main/AndroidManifest.xml:17:9-84
+41            android:name="com.example.gplustvagent.RemoteKeyTestActivity"
+41-->/Users/mehranmoradi/Desktop/GPlusMessageBridge/tvagent/src/main/AndroidManifest.xml:17:19-56
+42            android:exported="false" />
+42-->/Users/mehranmoradi/Desktop/GPlusMessageBridge/tvagent/src/main/AndroidManifest.xml:17:57-81
+43
+44        <service
+44-->/Users/mehranmoradi/Desktop/GPlusMessageBridge/tvagent/src/main/AndroidManifest.xml:18:9-29:19
+45            android:name="com.example.gplustvagent.TvPointerService"
+45-->/Users/mehranmoradi/Desktop/GPlusMessageBridge/tvagent/src/main/AndroidManifest.xml:19:13-45
+46            android:exported="true"
+46-->/Users/mehranmoradi/Desktop/GPlusMessageBridge/tvagent/src/main/AndroidManifest.xml:20:13-36
+47            android:label="@string/pointer_service_label"
+47-->/Users/mehranmoradi/Desktop/GPlusMessageBridge/tvagent/src/main/AndroidManifest.xml:21:13-58
+48            android:permission="android.permission.BIND_ACCESSIBILITY_SERVICE" >
+48-->/Users/mehranmoradi/Desktop/GPlusMessageBridge/tvagent/src/main/AndroidManifest.xml:22:13-79
+49            <intent-filter>
+49-->/Users/mehranmoradi/Desktop/GPlusMessageBridge/tvagent/src/main/AndroidManifest.xml:23:13-25:29
+50                <action android:name="android.accessibilityservice.AccessibilityService" />
+50-->/Users/mehranmoradi/Desktop/GPlusMessageBridge/tvagent/src/main/AndroidManifest.xml:24:17-92
+50-->/Users/mehranmoradi/Desktop/GPlusMessageBridge/tvagent/src/main/AndroidManifest.xml:24:25-89
+51            </intent-filter>
+52
+53            <meta-data
+53-->/Users/mehranmoradi/Desktop/GPlusMessageBridge/tvagent/src/main/AndroidManifest.xml:26:13-28:62
+54                android:name="android.accessibilityservice"
+54-->/Users/mehranmoradi/Desktop/GPlusMessageBridge/tvagent/src/main/AndroidManifest.xml:27:17-60
+55                android:resource="@xml/tv_pointer_service" />
+55-->/Users/mehranmoradi/Desktop/GPlusMessageBridge/tvagent/src/main/AndroidManifest.xml:28:17-59
+56        </service>
+57        <service
+57-->/Users/mehranmoradi/Desktop/GPlusMessageBridge/tvagent/src/main/AndroidManifest.xml:30:9-34:44
+58            android:name="com.example.gplustvagent.TvBridgeService"
+58-->/Users/mehranmoradi/Desktop/GPlusMessageBridge/tvagent/src/main/AndroidManifest.xml:31:13-44
+59            android:exported="false"
+59-->/Users/mehranmoradi/Desktop/GPlusMessageBridge/tvagent/src/main/AndroidManifest.xml:32:13-37
+60            android:foregroundServiceType="connectedDevice"
+60-->/Users/mehranmoradi/Desktop/GPlusMessageBridge/tvagent/src/main/AndroidManifest.xml:33:13-60
+61            android:stopWithTask="false" />
+61-->/Users/mehranmoradi/Desktop/GPlusMessageBridge/tvagent/src/main/AndroidManifest.xml:34:13-41
+62    </application>
+63
+64</manifest>

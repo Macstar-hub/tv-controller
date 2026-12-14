@@ -1,0 +1,9 @@
+R_DEF: Internal format may change without notice
+local
+drawable ic_launcher_foreground
+drawable ic_launcher_logo
+drawable tv_banner
+mipmap ic_launcher
+string pointer_service_description
+string pointer_service_label
+xml tv_pointer_service

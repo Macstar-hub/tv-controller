@@ -1,0 +1,7 @@
+int drawable ic_launcher_foreground 0x7f010000
+int drawable ic_launcher_logo 0x7f010001
+int drawable tv_banner 0x7f010002
+int mipmap ic_launcher 0x7f020000
+int string pointer_service_description 0x7f030000
+int string pointer_service_label 0x7f030001
+int xml tv_pointer_service 0x7f040000
