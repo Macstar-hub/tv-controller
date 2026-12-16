@@ -434,6 +434,7 @@ class MainActivity : Activity() {
         quietButton.text = if (quiet) "Turn Quiet Mode off" else "Turn Quiet Mode on · volume 6"
         adaptiveButton.text = if (adaptive) "Turn Adaptive Mode off" else "Turn Adaptive Mode on"
         calibrateButton.isEnabled = adaptive
+        fun seconds(ms: Long) = String.format(Locale.US, "%.1fs", ms / 1_000.0)
         val tv = controller.volume?.let { "${it.level}  ·  range ${it.min}–${it.max}" } ?: "—"
         val status = "${soundSession.state}  ·  TV volume $tv"
         if (soundStatus.text.toString() != status) soundStatus.text = status
@@ -446,13 +447,18 @@ class MainActivity : Activity() {
             "Calibration: " + when {
                 !adaptive -> "Inactive"
                 controller.baseline != null -> "Complete"
-                else -> "${controller.calibrationProgress} / ${controller.calibrationTotal} seconds"
+                else -> "${seconds(controller.calibrationProgress * AudioMeasurementProcessor.WINDOW_MS)} / " +
+                    seconds(controller.calibrationTotal * AudioMeasurementProcessor.WINDOW_MS)
             },
-            "Measured: ${level(controller.measured, "dBFS")}",
-            "Smoothed: ${level(controller.smoothed, "dBFS")}",
+            "Raw microphone: ${level(controller.measured, "dBFS")}",
+            "Fast EMA: ${level(controller.fastEma, "dBFS")}",
+            "Slow EMA: ${level(controller.slowEma, "dBFS")}",
             "Baseline: ${level(controller.baseline, "dBFS")}",
-            "Noise delta: ${level(controller.delta, "dB")}",
-            "Cooldown: ${(soundSession.cooldown + 999) / 1000}s",
+            "Noise delta: ${level(controller.delta, "dB")} fast · ${level(controller.releaseDelta, "dB")} slow",
+            "Increase cooldown: ${seconds(soundSession.increaseCooldown)}",
+            "Decrease cooldown: ${seconds(soundSession.decreaseCooldown)}",
+            "Settling: ${if (soundSession.settling) "Yes" else "No"}",
+            "Quiet cooldown: ${seconds(soundSession.quietCooldown)}",
             "Last adjustment: ${controller.lastAdjustment ?: "—"}",
             "Last error: ${controller.error ?: "—"}",
         ).joinToString("\n")

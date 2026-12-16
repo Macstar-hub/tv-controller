@@ -22,6 +22,8 @@ internal class SoundSettingsSession(
     private var visible = false
     private var busy = false
     private var refreshAt = 0L
+    private var decisionAt = 0L
+    private var historyAt = 0L
     private var endpoint: TvConnection? = null
     @Volatile private var generation = 0
     private val ticker = Runnable { tick() }
@@ -42,11 +44,15 @@ internal class SoundSettingsSession(
             controller.mode == SoundMode.QUIET -> "Quiet"
             controller.mode == SoundMode.MANUAL -> "Manual"
             controller.baseline == null -> "Calibrating"
-            cooldown > 0 -> "Cooldown"
+            controller.settling(SystemClock.elapsedRealtime()) -> "Settling"
+            increaseCooldown > 0 || decreaseCooldown > 0 -> "Cooldown"
             else -> "Monitoring"
         }
 
-    val cooldown get() = controller.cooldown(SystemClock.elapsedRealtime())
+    val increaseCooldown get() = controller.increaseCooldown(SystemClock.elapsedRealtime())
+    val decreaseCooldown get() = controller.decreaseCooldown(SystemClock.elapsedRealtime())
+    val quietCooldown get() = controller.quietCooldown(SystemClock.elapsedRealtime())
+    val settling get() = controller.settling(SystemClock.elapsedRealtime())
 
     fun setVisible(value: Boolean) {
         visible = value
@@ -76,6 +82,8 @@ internal class SoundSettingsSession(
         generation++
         stopAudio()
         controller.select(mode)
+        decisionAt = 0L
+        historyAt = 0L
         if (mode != SoundMode.MANUAL) controller.forgetVolume()
         if (mode != SoundMode.MANUAL) {
             when {
@@ -97,6 +105,7 @@ internal class SoundSettingsSession(
         if (controller.mode != SoundMode.ADAPTIVE) return
         generation++
         controller.resetCalibration()
+        controller.forgetVolume()
         addHistory("Calibration restarted")
         refresh()
     }
@@ -138,14 +147,26 @@ internal class SoundSettingsSession(
             fail("No microphone measurements. Check Android microphone access.")
         }
         val tv = endpoint
+        val adaptive = controller.mode == SoundMode.ADAPTIVE
+        if (adaptive && now >= decisionAt) {
+            decisionAt = now + DECISION_INTERVAL_MS
+            if (!busy && tv != null) {
+                val current = controller.volume
+                if (current != null) controller.target(now)?.let { requestVolume(tv, it, current.level) }
+            }
+        }
         if (!busy && tv != null && (visible || controller.mode != SoundMode.MANUAL) && now >= refreshAt) {
             requestVolume(tv)
         }
-        render()
-        if (visible || controller.mode != SoundMode.MANUAL || busy) handler.postDelayed(ticker, 500)
+        if (visible) render()
+        if (visible || controller.mode != SoundMode.MANUAL || busy) {
+            val delay = if (adaptive) (decisionAt - now).coerceIn(1, DECISION_INTERVAL_MS) else 500
+            handler.postDelayed(ticker, delay)
+        }
     }
 
     private fun requestVolume(tv: TvConnection, target: Int? = null, expected: Int? = null) {
+        if (target != null) controller.beginAdjustment(target)
         val ticket = generation
         busy = true
         thread(name = "tv-volume") {
@@ -191,9 +212,11 @@ internal class SoundSettingsSession(
                 fail("Volume 6 is outside this TV's media volume range.")
                 return
             }
-            if (target == null) controller.target(now)?.let { requestVolume(tv, it, snapshot.level) }
+            if (target == null && controller.mode == SoundMode.QUIET) {
+                controller.target(now)?.let { requestVolume(tv, it, snapshot.level) }
+            }
         } else {
-            controller.adjusted(snapshot, now, controller.mode.label)
+            controller.adjusted(snapshot, now)
             if (snapshot.level == target) controller.lastAdjustment?.let(::addHistory)
             else fail("TV reported volume ${snapshot.level} after requesting $target.")
         }
@@ -203,16 +226,18 @@ internal class SoundSettingsSession(
         val token = ++audioToken
         lastAudio = SystemClock.elapsedRealtime()
         monitor = AudioMonitor(
-            onMeasurement = { db ->
+            onMeasurement = { db, timestamp ->
                 handler.post {
                     if (audioToken != token || !resumed) return@post
-                    lastAudio = SystemClock.elapsedRealtime()
+                    lastAudio = timestamp
                     firstSample = true
-                    controller.measure(db)
-                    val delta = controller.delta?.let { String.format(Locale.US, "%+.1f dB", it) }
-                    val level = String.format(Locale.US, "%.1f dBFS", db)
-                    addHistory("$level · ${delta ?: "calibrating"} · $state")
-                    render()
+                    controller.measure(db, timestamp)
+                    if (timestamp >= historyAt) {
+                        historyAt = timestamp + 500
+                        val delta = controller.delta?.let { String.format(Locale.US, "%+.1f dB", it) }
+                        val level = String.format(Locale.US, "%.1f dBFS", db)
+                        addHistory("$level · ${delta ?: "calibrating"} · $state")
+                    }
                 }
             },
             onError = { message ->
@@ -243,5 +268,9 @@ internal class SoundSettingsSession(
     private fun addHistory(message: String) {
         if (history.size == 40) history.removeLast()
         history.addFirst(message)
+    }
+
+    companion object {
+        private const val DECISION_INTERVAL_MS = 250L
     }
 }

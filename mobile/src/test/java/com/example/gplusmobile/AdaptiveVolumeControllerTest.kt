@@ -5,7 +5,7 @@ import org.junit.Test
 
 class AdaptiveVolumeControllerTest {
     private val tv = TvVolume(8, 0, 15, true)
-    private val config = AdaptiveVolumeConfig(calibrationSamples = 3, alpha = 1.0)
+    private val config = AdaptiveVolumeConfig(calibrationSamples = 3)
 
     @Test
     fun pcmRmsAndDecibels() {
@@ -16,147 +16,265 @@ class AdaptiveVolumeControllerTest {
     }
 
     @Test
-    fun medianRejectsTransientsAndSupportsEvenWindows() {
-        assertEquals(-45.0, AudioMeasurementProcessor.median(listOf(-46.0, -4.0, -45.0)), 0.0)
-        assertEquals(-45.0, AudioMeasurementProcessor.median(listOf(-46.0, -44.0)), 0.0)
+    fun calibrationUsesMedianAndSeedsBothEstimators() {
+        val rig = Rig()
+        rig.sample(-50.0)
+        rig.sample(-12.0)
+        assertNull(rig.controller.baseline)
+        assertNull(rig.target())
+        rig.sample(-48.0)
+        assertEquals(-48.0, rig.controller.baseline!!, 0.0)
+        rig.sample(-38.0, count = 2)
+        assertEquals(-43.5, rig.controller.fastEma!!, 0.00001)
+        assertEquals(-47.0, rig.controller.slowEma!!, 0.00001)
+        rig.controller.resetCalibration()
+        assertNull(rig.controller.fastEma)
+        assertEquals(0, rig.controller.calibrationProgress)
     }
 
     @Test
-    fun sessionUsesMedianBaselineAndSmoothsWithEma() {
-        val controller = AdaptiveVolumeController(config.copy(alpha = 0.15))
-        controller.observe(tv, 0)
-        controller.select(SoundMode.ADAPTIVE)
-        controller.measure(-50.0)
-        controller.measure(-10.0)
-        assertNull(controller.baseline)
-        assertNull(controller.target(0))
-        controller.measure(-48.0)
-        assertEquals(-48.0, controller.baseline!!, 0.0)
-        controller.measure(-38.0)
-        assertEquals(-46.5, controller.smoothed!!, 0.00001)
-        controller.resetCalibration()
-        assertNull(controller.baseline)
-        assertEquals(0, controller.calibrationProgress)
+    fun fastAttackRequires300MillisecondsOfMedianEvidenceAndUsesTheFastEma() {
+        val rig = calibrated()
+        rig.sample(-44.0, count = 4)
+        assertNull(rig.target())
+        // The second high sample establishes the median and the fifth completes 300 ms.
+        rig.sample(-44.0)
+        assertEquals(9, rig.target())
+        assertTrue(rig.controller.delta!! >= 3)
+        assertTrue(rig.controller.releaseDelta!! < 3)
+        rig.controller.beginAdjustment(9)
+        assertNull(rig.target())
     }
 
     @Test
-    fun thresholdsAreStrictAndCooldownPreventsAnImmediateReversal() {
-        val controller = calibrated()
-        measure(controller, -45.0)
-        assertNull(controller.target(0))
-        measure(controller, -44.9)
-        assertEquals(9, controller.target(0))
-        controller.adjusted(tv.copy(level = 9), 100, "Adaptive")
+    fun isolatedTransientAndInterruptedEvidenceCannotTriggerIncrease() {
+        val rig = calibrated()
+        rig.sample(-10.0)
+        rig.sample(-50.0, count = 6)
+        assertEquals(0.0, rig.controller.delta!!, 0.0)
+        assertNull(rig.target())
 
-        measure(controller, -42.0)
-        assertNull("TV output cannot cause a second raise", controller.target(5_100))
-        measure(controller, -48.0)
-        assertNull("Exact decrease threshold is in the deadband", controller.target(5_100))
-        measure(controller, -48.1)
-        assertNull(controller.target(5_099))
-        assertEquals(8, controller.target(5_100))
-        controller.adjusted(tv, 5_100, "Adaptive")
-        assertNull(controller.target(10_100))
-        assertEquals(-50.0, controller.baseline!!, 0.0)
+        rig.sample(-40.0, count = 4)
+        rig.now += 400
+        assertNull(rig.target())
+        rig.sample(-40.0, count = 4)
+        assertNull(rig.target())
+        rig.sample(-40.0, count = 2)
+        assertEquals(9, rig.target())
     }
 
     @Test
-    fun controllerHonorsConfiguredAndAdvertisedVolumeLimits() {
-        val configuredCap = calibrated(config.copy(maximumVolume = 8))
-        measure(configuredCap, -35.0)
-        assertNull(configuredCap.target(0))
-
-        val actualCap = calibrated(snapshot = tv.copy(max = 8))
-        measure(actualCap, -35.0)
-        assertNull(actualCap.target(0))
-
-        val floor = calibrated(config.copy(minimumVolume = 9))
-        floor.adjusted(tv.copy(level = 9), 0, "Adaptive")
-        measure(floor, -55.0)
-        assertNull(floor.target(5_000))
+    fun settlingFreezesEstimatorsAndTvFeedbackCannotUnlockExtraBoost() {
+        val rig = calibrated()
+        rig.sample(-46.0, count = 7)
+        rig.adjust(9)
+        val before = rig.controller.fastEma
+        assertTrue(rig.controller.settling(rig.now))
+        rig.sample(-29.0, count = 6)
+        assertEquals(-29.0, rig.controller.measured!!, 0.0)
+        assertEquals(before, rig.controller.fastEma)
+        assertNull(rig.target())
+        rig.sample(-29.0, count = 30)
+        assertFalse(rig.controller.settling(rig.now))
+        assertEquals(0L, rig.controller.increaseCooldown(rig.now))
+        assertEquals(-50.0, rig.controller.baseline!!, 0.0)
+        assertNull(rig.target())
     }
 
     @Test
-    fun quietIsExclusiveAndRequiresNativeVolumeSix() {
-        val controller = calibrated()
-        measure(controller, -35.0)
-        controller.select(SoundMode.QUIET)
-        assertEquals(SoundMode.QUIET, controller.mode)
-        assertEquals(6, controller.target(0))
-        controller.adjusted(tv.copy(level = 6), 0, "Quiet")
-        measure(controller, -25.0)
-        assertNull(controller.target(5_000))
-        controller.observe(tv, 6_000)
-        assertNull(controller.target(10_999))
-        assertEquals(6, controller.target(11_000))
-        controller.select(SoundMode.MANUAL)
-        assertNull(controller.target(11_000))
-        assertEquals(8, controller.volume?.level)
-
-        controller.observe(tv.copy(min = 7), 12_000)
-        controller.select(SoundMode.QUIET)
-        assertNull(controller.target(12_000))
+    fun stronglyElevatedNoiseAllowsOneStepAtATimeWithOneSecondCooldownAndABoostCap() {
+        val rig = calibrated(config.copy(settlingMs = 0))
+        rig.sample(-37.0, count = 6)
+        rig.adjust(9)
+        rig.sample(-37.0, count = 9)
+        assertNull(rig.target())
+        assertEquals(100L, rig.controller.increaseCooldown(rig.now))
+        assertEquals(0L, rig.controller.decreaseCooldown(rig.now))
+        rig.sample(-37.0)
+        rig.adjust(10)
+        rig.sample(-37.0, count = 10)
+        rig.adjust(11)
+        rig.sample(-30.0, count = 30)
+        assertNull(rig.target())
+        assertEquals(11, rig.controller.volume?.level)
     }
 
     @Test
-    fun adaptiveMustBeExplicitlyEnabledAndStartsWithFreshCalibration() {
-        val controller = calibrated()
-        controller.select(SoundMode.MANUAL)
-        assertEquals(tv, controller.volume)
-        measure(controller, -25.0)
-        assertNull(controller.target(0))
-        controller.select(SoundMode.QUIET)
-        controller.select(SoundMode.ADAPTIVE)
-        assertNull(controller.baseline)
-        assertNull(controller.target(0))
+    fun slowReleaseRequiresThreeSecondsOfLowerNoiseAndDecreasesGradually() {
+        val rig = calibrated(config.copy(slowAlpha = 1.0, settlingMs = 0))
+        rig.sample(-36.0, count = 7)
+        rig.adjust(9)
+        rig.sample(-36.0, count = 10)
+        rig.adjust(10)
+
+        // The first complete low median after settling is the third sample.
+        rig.sample(-50.0, count = 32)
+        assertNull(rig.target())
+        rig.sample(-50.0)
+        rig.adjust(9)
+        assertEquals(3_000L, rig.controller.decreaseCooldown(rig.now))
+        assertEquals(0L, rig.controller.increaseCooldown(rig.now))
+        rig.sample(-50.0, count = 32)
+        assertNull(rig.target())
+        rig.sample(-50.0)
+        rig.adjust(8)
+        rig.sample(-59.0, count = 60)
+        assertNull(rig.target())
     }
 
     @Test
-    fun aManualTvChangeStopsAdaptiveAndKeepsTheUsersLevel() {
-        val controller = calibrated()
-        measure(controller, -35.0)
-        controller.observe(tv.copy(level = 10), 100)
-        assertEquals(SoundMode.MANUAL, controller.mode)
-        assertEquals(10, controller.volume?.level)
-        assertNotNull(controller.error)
-        assertNull(controller.target(10_000))
+    fun briefPauseInNoiseDoesNotTriggerSlowReleaseAtDefaultAlpha() {
+        val rig = calibrated()
+        rig.sample(-46.0, count = 30)
+        rig.adjust(9)
+        rig.sample(-50.0, count = 15)
+        assertTrue(rig.controller.releaseDelta!! > 1)
+        assertNull(rig.target())
+        rig.sample(-46.0, count = 10)
+        assertNull(rig.target())
     }
 
     @Test
-    fun permissionFailureLeavesManualModeWithAnExplicitError() {
-        val controller = calibrated()
-        controller.fail("Microphone permission is required")
-        assertEquals(SoundMode.MANUAL, controller.mode)
-        assertEquals("Microphone permission is required", controller.error)
-        assertNull(controller.target(0))
-        controller.select(SoundMode.ADAPTIVE)
-        assertNull(controller.error)
+    fun defaultSlowEstimatorMustReachThresholdBeforeReleaseTimerStarts() {
+        val rig = calibrated()
+        rig.sample(-46.0, count = 20)
+        rig.adjust(9)
+        while (rig.controller.releaseDelta!! > 1 && rig.now < 10_000) {
+            rig.sample(-50.0)
+            assertNull(rig.target())
+        }
+        assertTrue(rig.controller.releaseDelta!! <= 1)
+        rig.sample(-50.0, count = 29)
+        assertNull(rig.target())
+        rig.sample(-50.0)
+        assertEquals(8, rig.target())
     }
 
     @Test
-    fun missingTvStatePreventsCalibrationOrCommandsAndDisconnectClearsStaleVolume() {
-        val controller = AdaptiveVolumeController(config)
-        controller.select(SoundMode.ADAPTIVE)
-        measure(controller, -50.0)
-        assertEquals(0, controller.calibrationProgress)
-        assertNull(controller.target(0))
-        controller.observe(tv, 0)
-        controller.forgetVolume()
-        controller.fail("Could not reach the TV")
-        assertNull(controller.volume)
-        assertEquals(SoundMode.MANUAL, controller.mode)
-        assertEquals("Could not reach the TV", controller.error)
-        assertNull(controller.target(0))
+    fun increaseCanResumeWhileDecreaseIsOnCooldown() {
+        val rig = calibrated(config.copy(slowAlpha = 1.0, settlingMs = 0))
+        rig.sample(-40.0, count = 6)
+        rig.adjust(9)
+        rig.sample(-50.0, count = 33)
+        rig.adjust(8)
+        rig.sample(-40.0, count = 6)
+        assertTrue(rig.controller.decreaseCooldown(rig.now) > 0)
+        assertEquals(9, rig.target())
+    }
+
+    @Test
+    fun volumeTargetsRespectNativeAndConfiguredLimits() {
+        for (rig in listOf(
+            calibrated(snapshot = tv.copy(max = 8)),
+            calibrated(config.copy(maximumVolume = 8)),
+            calibrated(config.copy(minimumVolume = 10)),
+            calibrated(snapshot = tv.copy(adjustable = false)),
+        )) {
+            rig.sample(-30.0, count = 30)
+            assertNull(rig.target())
+        }
+        val floor = calibrated(config.copy(minimumVolume = 9, slowAlpha = 1.0))
+        floor.controller.adjusted(tv.copy(level = 9), floor.now)
+        floor.sample(-60.0, count = 70)
+        assertNull(floor.target())
+    }
+
+    @Test
+    fun quietSetsNativeSixExclusivelyAndWaitsBeforeRestoringIt() {
+        val rig = calibrated()
+        rig.sample(-39.0, count = 7)
+        rig.controller.select(SoundMode.QUIET)
+        rig.adjust(6)
+        rig.sample(-25.0, count = 10)
+        rig.controller.observe(tv, rig.now)
+        assertEquals(5_000L, rig.controller.quietCooldown(rig.now))
+        rig.now += 4_999
+        assertNull(rig.target())
+        rig.now++
+        assertEquals(6, rig.target())
+        rig.controller.select(SoundMode.MANUAL)
+        assertEquals(8, rig.controller.volume?.level)
+        assertNull(rig.target())
+        rig.controller.observe(tv.copy(min = 7), rig.now)
+        rig.controller.select(SoundMode.QUIET)
+        assertNull(rig.target())
+    }
+
+    @Test
+    fun disablingAdaptiveLeavesVolumeAndReenablingRequiresFreshCalibration() {
+        val rig = calibrated()
+        rig.controller.select(SoundMode.MANUAL)
+        rig.sample(-24.0, count = 10)
+        assertEquals(tv, rig.controller.volume)
+        assertNull(rig.target())
+        rig.controller.select(SoundMode.QUIET)
+        rig.controller.select(SoundMode.ADAPTIVE)
+        assertNull(rig.controller.baseline)
+        assertNull(rig.target())
+    }
+
+    @Test
+    fun observedManualOrCompetingWriteStopsAdaptiveAndKeepsTheUsersLevel() {
+        val rig = calibrated()
+        rig.sample(-36.0, count = 7)
+        rig.controller.beginAdjustment(9)
+        rig.controller.observe(tv.copy(level = 10), rig.now)
+        assertEquals(SoundMode.MANUAL, rig.controller.mode)
+        assertEquals(10, rig.controller.volume?.level)
+        assertNotNull(rig.controller.error)
+        assertNull(rig.target())
+    }
+
+    @Test
+    fun microphoneFailureAndPermissionDenialLeaveManualModeWithExplicitError() {
+        for (message in listOf("Microphone recording failed", "Microphone permission is required")) {
+            val rig = calibrated()
+            rig.sample(-37.0, count = 6)
+            rig.controller.fail(message)
+            assertEquals(SoundMode.MANUAL, rig.controller.mode)
+            assertEquals(message, rig.controller.error)
+            assertNull(rig.target())
+        }
+    }
+
+    @Test
+    fun missingTvStatePreventsCalibrationAndDisconnectClearsStaleVolume() {
+        val rig = Rig(snapshot = null)
+        rig.sample(-50.0, count = 5)
+        assertEquals(0, rig.controller.calibrationProgress)
+        assertNull(rig.target())
+        rig.controller.observe(tv, rig.now)
+        rig.controller.forgetVolume()
+        rig.controller.fail("Could not reach the TV")
+        assertNull(rig.controller.volume)
+        assertEquals(SoundMode.MANUAL, rig.controller.mode)
+        assertEquals("Could not reach the TV", rig.controller.error)
+        assertNull(rig.target())
     }
 
     private fun calibrated(settings: AdaptiveVolumeConfig = config, snapshot: TvVolume = tv) =
-        AdaptiveVolumeController(settings).apply {
-            observe(snapshot, 0)
+        Rig(settings, snapshot).apply { sample(-50.0, settings.calibrationSamples) }
+
+    private inner class Rig(settings: AdaptiveVolumeConfig = config, snapshot: TvVolume? = tv) {
+        var now = 0L
+        val controller = AdaptiveVolumeController(settings).apply {
+            if (snapshot != null) observe(snapshot, 0)
             select(SoundMode.ADAPTIVE)
-            repeat(settings.calibrationSamples) { measure(-50.0) }
         }
 
-    private fun measure(controller: AdaptiveVolumeController, db: Double) {
-        repeat(5) { controller.measure(db) }
+        fun sample(level: Double, count: Int = 1) {
+            repeat(count) {
+                now += 100
+                controller.measure(level, now)
+            }
+        }
+
+        fun target() = controller.target(now)
+
+        fun adjust(level: Int) {
+            assertEquals(level, target())
+            controller.beginAdjustment(level)
+            controller.adjusted(checkNotNull(controller.volume).copy(level = level), now)
+        }
     }
 }
