@@ -8,6 +8,8 @@ import kotlin.concurrent.thread
 
 internal enum class NavigationAction { BACK, HOME, UP, DOWN, LEFT, RIGHT, OK }
 
+internal enum class PlaybackCommand { STATUS, REQUEST, STOP }
+
 internal enum class PointerAction { START, MOVE, CLICK, STOP }
 
 internal data class VolumeReply(val status: String, val body: String)
@@ -18,6 +20,7 @@ internal class LanServer(
     private val onMessage: (String) -> Unit,
     private val onVolume: (Boolean) -> Boolean,
     private val mediaVolume: (target: Int?, expected: Int?) -> VolumeReply,
+    private val onPlayback: (PlaybackCommand) -> String,
     private val onPointer: (PointerAction, Int, Int) -> Boolean?,
     private val onNavigate: (NavigationAction) -> Boolean?,
     private val onError: (Exception) -> Unit,
@@ -72,6 +75,7 @@ internal class LanServer(
         val route = request.take(2).joinToString(" ")
         if (route == "GET /health") return reply(socket, "200 OK", "OK")
         val navigationAction = NAVIGATION_ROUTES[route]
+        val playbackCommand = PLAYBACK_ROUTES[route]
         val pointerMotion = pointerMotionRoute.matchEntire(route)
         val pointerAction = when {
             route == "POST /pointer/start" -> PointerAction.START
@@ -80,7 +84,7 @@ internal class LanServer(
             pointerMotion != null -> PointerAction.MOVE
             else -> null
         }
-        if (route !in CONTROL_ROUTES && navigationAction == null && pointerAction == null &&
+        if (route !in CONTROL_ROUTES && navigationAction == null && pointerAction == null && playbackCommand == null &&
             route != KEY_REPORT_ROUTE && !volumeSetRoute.matches(route)
         ) {
             return reply(socket, "404 Not Found", "Unknown command")
@@ -94,6 +98,9 @@ internal class LanServer(
         }
         if (server.isClosed) return
 
+        if (playbackCommand != null) {
+            return reply(socket, "200 OK", onPlayback(playbackCommand), "application/json")
+        }
         if (pointerAction != null) {
             val x = pointerMotion?.groupValues?.get(2)?.toInt() ?: 0
             val y = pointerMotion?.groupValues?.get(3)?.toInt() ?: 0
@@ -164,12 +171,12 @@ internal class LanServer(
         }
     }
 
-    private fun reply(socket: Socket, status: String, message: String) {
+    private fun reply(socket: Socket, status: String, message: String, contentType: String = "text/plain") {
         val body = message.toByteArray(Charsets.UTF_8)
         val header = if (status.startsWith("204 ")) {
             "HTTP/1.1 $status\r\nConnection: close\r\n\r\n"
         } else {
-            "HTTP/1.1 $status\r\nContent-Type: text/plain; charset=utf-8\r\n" +
+            "HTTP/1.1 $status\r\nContent-Type: $contentType; charset=utf-8\r\n" +
                 "Content-Length: ${body.size}\r\nConnection: close\r\n\r\n"
         }
         socket.getOutputStream().apply {
@@ -190,6 +197,11 @@ internal class LanServer(
         private const val KEY_REPORT_ROUTE = "GET /diagnostics/keys"
         private val CONTROL_ROUTES = setOf(
             "POST /message", "POST /volume/up", "POST /volume/down", "GET /volume",
+        )
+        private val PLAYBACK_ROUTES = mapOf(
+            "GET /playback/status" to PlaybackCommand.STATUS,
+            "POST /playback/start" to PlaybackCommand.REQUEST,
+            "POST /playback/stop" to PlaybackCommand.STOP,
         )
         private val NAVIGATION_ROUTES = mapOf(
             "POST /navigation/back" to NavigationAction.BACK,

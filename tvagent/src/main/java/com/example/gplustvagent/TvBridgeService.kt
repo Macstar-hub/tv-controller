@@ -56,6 +56,16 @@ internal class TvBridgeService : Service() {
                     }
                 },
                 mediaVolume = { target, expected -> mediaVolume(audio, target, expected) },
+                onPlayback = { command ->
+                    when (command) {
+                        PlaybackCommand.STATUS -> Unit
+                        PlaybackCommand.REQUEST -> PlaybackProbe.request()
+                        PlaybackCommand.STOP -> if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+                            PlaybackCaptureService.stop(this)
+                        }
+                    }
+                    PlaybackProbe.json()
+                },
                 onPointer = { action, x, y -> runAccessibilityAction { pointer(action, x, y) } },
                 onNavigate = { action -> runAccessibilityAction { navigate(action) } },
                 keyReport = { RemoteKeyReport.completed },
@@ -143,6 +153,7 @@ internal class TvBridgeService : Service() {
     override fun onDestroy() {
         closed = true
         server?.close()
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) PlaybackCaptureService.stop(this)
         TvPointerService.active?.hidePointer()
         if (!status.startsWith("Could not start")) updateStatus("Stopped")
         super.onDestroy()

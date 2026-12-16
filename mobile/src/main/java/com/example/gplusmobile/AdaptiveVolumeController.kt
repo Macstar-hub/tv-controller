@@ -37,14 +37,20 @@ internal data class AdaptiveVolumeConfig(
     val quietCooldownMs: Long = 5_000,
     val minimumVolume: Int = 0,
     val maximumVolume: Int = Int.MAX_VALUE,
-    val maxBoostSteps: Int = 3,
+    val maxBoostSteps: Int = AdaptiveVolumeController.DEFAULT_BOOST_STEPS,
 )
 
 internal enum class SoundMode(val label: String) { MANUAL("Manual"), QUIET("Quiet"), ADAPTIVE("Adaptive") }
 
+internal data class VolumeDecision(val reason: String, val target: Int? = null)
+
 internal data class TvVolume(val level: Int, val min: Int, val max: Int, val adjustable: Boolean)
 
 internal class AdaptiveVolumeController(private val config: AdaptiveVolumeConfig = AdaptiveVolumeConfig()) {
+    var maxBoostSteps = config.maxBoostSteps.coerceIn(BOOST_STEPS_RANGE)
+        set(value) {
+            field = value.coerceIn(BOOST_STEPS_RANGE)
+        }
     var mode = SoundMode.MANUAL
         private set
     var error: String? = null
@@ -199,37 +205,73 @@ internal class AdaptiveVolumeController(private val config: AdaptiveVolumeConfig
         val threshold = increaseThreshold()
         val attackEvidence = minOf(rawDelta, attackCeilingDb ?: rawDelta)
         attackSince = if (attackEvidence >= threshold) attackSince ?: now else null
-        val releaseEvidence = rawDelta <= config.decreaseDb && checkNotNull(releaseDelta) <= config.decreaseDb
+        val releaseEvidence = checkNotNull(releaseDelta) <= config.decreaseDb
         releaseSince = if (releaseEvidence) releaseSince ?: now else null
-        if (releaseEvidence) attackCeilingDb = null
+        if (rawDelta <= config.decreaseDb && sustained(releaseSince, now, config.releaseMs)) {
+            attackCeilingDb = null
+        }
     }
 
-    fun target(now: Long): Int? {
-        val tv = volume ?: return null
-        if (!tv.adjustable || pendingTarget != null) return null
-        if (mode == SoundMode.QUIET) {
-            return 6.takeIf { quietCooldown(now) == 0L && it in tv.min..tv.max && tv.level != it }
+    fun target(now: Long) = decision(now).target
+
+    fun decision(now: Long): VolumeDecision {
+        if (mode == SoundMode.MANUAL) return VolumeDecision("Manual mode")
+        val tv = volume ?: return VolumeDecision("Waiting for TV volume readback")
+        if (!tv.adjustable) return VolumeDecision("TV volume is fixed")
+        if (pendingTarget != null) return VolumeDecision("Waiting for volume write acknowledgement")
+        if (mode == SoundMode.QUIET) return when {
+            6 !in tv.min..tv.max -> VolumeDecision("Quiet volume outside TV range")
+            tv.level == 6 -> VolumeDecision("Already at Quiet volume")
+            quietCooldown(now) > 0L -> VolumeDecision("Quiet cooldown")
+            else -> VolumeDecision("Set Quiet volume", 6)
         }
-        if (mode != SoundMode.ADAPTIVE || settling(now)) return null
-        val last = sampleAt ?: return null
-        if (now - last > MAX_SAMPLE_GAP_MS) return null
-        val reference = referenceVolume ?: return null
-        val increaseDelta = delta ?: return null
+
+        if (settling(now)) return VolumeDecision("Settling after TV volume change")
+        if (baseline == null) return VolumeDecision("Calibrating baseline")
+        val last = sampleAt ?: return VolumeDecision("Waiting for fresh microphone samples")
+        if (now - last > MAX_SAMPLE_GAP_MS) return VolumeDecision("Waiting for fresh microphone samples")
+        val reference = referenceVolume ?: return VolumeDecision("Waiting for TV reference volume")
+        val increaseDelta = delta ?: return VolumeDecision("Waiting for fast estimate")
         val minimum = maxOf(tv.min, config.minimumVolume, reference)
-        val maximum = minOf(tv.max, config.maximumVolume, reference + config.maxBoostSteps)
-        return when {
-            tv.level < maximum && tv.level + 1 >= minimum && increaseCooldown(now) == 0L &&
-                increaseDelta >= increaseThreshold() && sustained(attackSince, last, config.attackMs) -> tv.level + 1
-            tv.level > minimum && tv.level - 1 <= maximum && decreaseCooldown(now) == 0L &&
-                sustained(releaseSince, last, config.releaseMs) -> tv.level - 1
-            else -> null
+        val maximum = minOf(tv.max, config.maximumVolume, reference + maxBoostSteps)
+        val canIncrease = tv.level < maximum && tv.level + 1 >= minimum
+        val canDecrease = tv.level > minimum && tv.level - 1 <= maximum
+        val threshold = increaseThreshold()
+
+        if (tv.level > maximum && tv.level > minimum) {
+            return if (decreaseCooldown(now) == 0L) VolumeDecision("Return to selected boost limit", tv.level - 1)
+            else VolumeDecision("Decrease cooldown")
         }
+
+        if (canIncrease && increaseCooldown(now) == 0L && increaseDelta >= threshold &&
+            sustained(attackSince, last, config.attackMs)
+        ) return VolumeDecision("Sustained noise qualifies for increase", tv.level + 1)
+        if (canDecrease && decreaseCooldown(now) == 0L && sustained(releaseSince, last, config.releaseMs)) {
+            return VolumeDecision("Sustained lower noise qualifies for decrease", tv.level - 1)
+        }
+
+        return VolumeDecision(when {
+            attackSince != null || increaseDelta >= threshold -> when {
+                !canIncrease && tv.level >= reference + maxBoostSteps -> "At selected boost limit (+${maxBoostSteps} steps)"
+                !canIncrease -> "Increase blocked by TV volume limits"
+                increaseCooldown(now) > 0L -> "Increase cooldown"
+                attackCeilingDb?.let { it < threshold } == true -> "Increase blocked by feedback guard"
+                attackSince == null -> "Median level below increase threshold"
+                increaseDelta < threshold -> "Fast estimate below increase threshold"
+                else -> "Waiting for sustained increase"
+            }
+            releaseSince != null && canDecrease && decreaseCooldown(now) > 0L -> "Decrease cooldown"
+            releaseSince != null && canDecrease -> "Waiting for sustained lower noise"
+            releaseSince != null -> "At calibration volume or decrease limit"
+            else -> "Noise below increase threshold"
+        })
     }
 
-    private fun increaseThreshold(): Double {
+    fun increaseThreshold(): Double {
         val reference = referenceVolume ?: return config.increaseDb
         val boost = ((volume?.level ?: reference) - reference).coerceAtLeast(0)
-        return config.increaseDb * (1 + boost)
+        // Beyond the third tier, sustained strong pre-adjustment evidence can unlock additional steps.
+        return config.increaseDb * (1 + boost.coerceAtMost(2))
     }
 
     private fun sustained(since: Long?, now: Long, duration: Long) = since != null && now - since >= duration
@@ -244,6 +286,8 @@ internal class AdaptiveVolumeController(private val config: AdaptiveVolumeConfig
     }
 
     companion object {
+        const val DEFAULT_BOOST_STEPS = 3
+        val BOOST_STEPS_RANGE = 1..10
         private const val MAX_SAMPLE_GAP_MS = 250L
     }
 }

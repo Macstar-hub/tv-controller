@@ -20,8 +20,10 @@ import android.graphics.drawable.RippleDrawable
 import android.hardware.SensorManager
 import android.os.Build
 import android.os.Bundle
+import android.text.Editable
 import android.text.InputFilter
 import android.text.InputType
+import android.text.TextWatcher
 import android.os.SystemClock
 import android.view.Gravity
 import android.view.MotionEvent
@@ -35,6 +37,7 @@ import android.widget.LinearLayout
 import android.widget.ScrollView
 import android.widget.Space
 import android.widget.TextView
+import android.widget.Toast
 import android.widget.ViewAnimator
 import java.io.IOException
 import java.net.HttpURLConnection
@@ -45,7 +48,10 @@ import kotlin.math.abs
 
 class MainActivity : Activity() {
     private lateinit var pages: ViewAnimator
-    private lateinit var soundSession: SoundSettingsSession
+    private lateinit var playbackProbePanel: PlaybackProbePanel
+    private val soundSession get() = (application as ControllerApplication).soundSettings
+    private var activityResumed = false
+    private var enableAdaptiveAfterResume = false
     private var swipeX = 0f
     private var swipeY = 0f
     private var swipeTime = 0L
@@ -79,7 +85,10 @@ class MainActivity : Activity() {
     @SuppressLint("MissingPermission")
     override fun onResume() {
         super.onResume()
-        soundSession.resume()
+        activityResumed = true
+        soundSession.updateConnection(tvConnection())
+        soundSession.resume(pages.displayedChild == 1, ::renderSoundSettings)
+        playbackProbePanel.setVisible(pages.displayedChild == 1)
         bluetoothForeground = true
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.P) return
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S &&
@@ -93,7 +102,17 @@ class MainActivity : Activity() {
         bluetooth?.resume(lastTv)
     }
 
+    override fun onPostResume() {
+        super.onPostResume()
+        if (enableAdaptiveAfterResume) {
+            enableAdaptiveAfterResume = false
+            soundSession.select(SoundMode.ADAPTIVE)
+        }
+    }
+
     override fun onPause() {
+        activityResumed = false
+        playbackProbePanel.setVisible(false)
         stopMousePad()
         soundSession.pause()
         bluetoothForeground = false
@@ -195,14 +214,14 @@ class MainActivity : Activity() {
             hint = "TV IP address"
             inputType = InputType.TYPE_CLASS_PHONE
             setSingleLine(true)
-            setText(preferences.getString("ip", ""))
+            setText(soundSession.endpoint?.host ?: preferences.getString("ip", ""))
         }
         val code = EditText(this).apply {
             hint = "8-digit TV code"
             inputType = InputType.TYPE_CLASS_NUMBER or InputType.TYPE_NUMBER_VARIATION_PASSWORD
             filters = arrayOf(InputFilter.LengthFilter(8))
             setSingleLine(true)
-            setText(preferences.getString("code", ""))
+            setText(soundSession.endpoint?.code ?: preferences.getString("code", ""))
         }
         val connectionPanel = panel("TV connection")
         connectionPanel.addView(ip, fieldParams())
@@ -238,11 +257,15 @@ class MainActivity : Activity() {
             val pin = code.text.toString()
             if (isIpv4(host) && pin.matches(Regex("[0-9]{8}"))) TvConnection(host, pin) else null
         }
-        soundSession = SoundSettingsSession(
-            connection = tvConnection,
-            hasPermission = { checkSelfPermission(Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED },
-            render = { renderSoundSettings() },
-        )
+        val connectionWatcher = object : TextWatcher {
+            override fun beforeTextChanged(text: CharSequence?, start: Int, count: Int, after: Int) = Unit
+            override fun onTextChanged(text: CharSequence?, start: Int, before: Int, count: Int) = Unit
+            override fun afterTextChanged(text: Editable?) {
+                soundSession.updateConnection(tvConnection())
+            }
+        }
+        ip.addTextChangedListener(connectionWatcher)
+        code.addTextChangedListener(connectionWatcher)
         pages = ViewAnimator(this).apply {
             animateFirstView = false
             addView(ScrollView(context).apply {
@@ -253,6 +276,7 @@ class MainActivity : Activity() {
         }
         setContentView(pages)
         root.requestFocus()
+        if (intent.getBooleanExtra(AdaptiveVolumeService.OPEN_SOUND_SETTINGS, false)) showPage(1)
 
         val bridgeButtons = listOf(back, home, volumeDown, volumeUp, send, soundVolumeDown, soundVolumeUp)
         fun sendCommand(path: String, body: String = "") {
@@ -349,6 +373,14 @@ class MainActivity : Activity() {
     private lateinit var soundDiagnostics: TextView
     private lateinit var soundManualResult: TextView
 
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        setIntent(intent)
+        if (intent.getBooleanExtra(AdaptiveVolumeService.OPEN_SOUND_SETTINGS, false)) showPage(1)
+    }
+
+    private lateinit var boostLimitButton: Button
+
     private fun soundPage(volumeDown: Button, volumeUp: Button) = ScrollView(this).apply {
         isFillViewport = true
         addView(LinearLayout(context).apply {
@@ -391,8 +423,23 @@ class MainActivity : Activity() {
             }
             modes.addView(quietButton, fieldParams())
             modes.addView(adaptiveButton, fieldParams())
+            boostLimitButton = Button(context).apply {
+                setOnClickListener {
+                    val options = AdaptiveVolumeController.BOOST_STEPS_RANGE
+                    val labels = options.map { if (it == 1) "+1 step" else "+$it steps" }.toTypedArray()
+                    AlertDialog.Builder(this@MainActivity)
+                        .setTitle("Maximum Adaptive boost")
+                        .setSingleChoiceItems(labels, soundSession.controller.maxBoostSteps - options.first) { dialog, index ->
+                            soundSession.setBoostLimit(options.first + index)
+                            dialog.dismiss()
+                        }
+                        .setNegativeButton("Cancel", null)
+                        .show()
+                }
+            }
+            modes.addView(boostLimitButton, fieldParams())
             modes.addView(soundText().apply {
-                text = "Keep the app open while monitoring. The phone measures room sound and TV audio together."
+                text = "Adaptive Mode listens to room and TV sound even while the phone is locked. Stop it here or from the Adaptive Volume notification."
             }, fieldParams())
             val rocker = rocker("TV volume", volumeUp, volumeDown)
             modes.addView(rocker, LinearLayout.LayoutParams(dp(132), -2).apply {
@@ -415,7 +462,25 @@ class MainActivity : Activity() {
                 text = "Recent measurements and decisions"
                 setOnClickListener { showSoundHistory() }
             }, fieldParams())
+            diagnostics.addView(Button(context).apply {
+                text = "Export adaptive log (CSV)"
+                setOnClickListener {
+                    try {
+                        startActivityForResult(Intent(Intent.ACTION_CREATE_DOCUMENT).apply {
+                            addCategory(Intent.CATEGORY_OPENABLE)
+                            type = "text/csv"
+                            putExtra(Intent.EXTRA_TITLE, "adaptive-volume.csv")
+                        }, EXPORT_ADAPTIVE_LOG)
+                    } catch (_: ActivityNotFoundException) {
+                        Toast.makeText(context, "A document picker is required to export the log.", Toast.LENGTH_LONG).show()
+                    }
+                }
+            }, fieldParams())
             addView(diagnostics, sectionParams())
+
+            val playback = panel("TV Audio Playback Capture")
+            playbackProbePanel = PlaybackProbePanel(playback, { tvConnection() }, ::soundText, ::fieldParams)
+            addView(playback, sectionParams())
         })
     }
 
@@ -433,6 +498,8 @@ class MainActivity : Activity() {
 
         quietButton.text = if (quiet) "Turn Quiet Mode off" else "Turn Quiet Mode on · volume 6"
         adaptiveButton.text = if (adaptive) "Turn Adaptive Mode off" else "Turn Adaptive Mode on"
+        val boost = controller.maxBoostSteps
+        boostLimitButton.text = "Maximum Adaptive boost · +$boost ${if (boost == 1) "step" else "steps"}"
         calibrateButton.isEnabled = adaptive
         fun seconds(ms: Long) = String.format(Locale.US, "%.1fs", ms / 1_000.0)
         val tv = controller.volume?.let { "${it.level}  ·  range ${it.min}–${it.max}" } ?: "—"
@@ -461,7 +528,8 @@ class MainActivity : Activity() {
             "Quiet cooldown: ${seconds(soundSession.quietCooldown)}",
             "Last adjustment: ${controller.lastAdjustment ?: "—"}",
             "Last error: ${controller.error ?: "—"}",
-        ).joinToString("\n")
+            if (soundSession.logWriteFailed) "Could not save the latest diagnostics to device storage." else null,
+        ).filterNotNull().joinToString("\n")
     }
 
     private fun showSoundHistory() {
@@ -494,6 +562,7 @@ class MainActivity : Activity() {
         pages.displayedChild = page
         pages.currentView.requestFocus()
         soundSession.setVisible(page == 1)
+        playbackProbePanel.setVisible(activityResumed && page == 1)
     }
 
     @Suppress("DEPRECATION", "OVERRIDE_DEPRECATION")
@@ -693,7 +762,8 @@ class MainActivity : Activity() {
         super.onRequestPermissionsResult(requestCode, permissions, results)
         if (requestCode == MICROPHONE_PERMISSION) {
             if (results.firstOrNull() == PackageManager.PERMISSION_GRANTED) {
-                soundSession.select(SoundMode.ADAPTIVE)
+                if (activityResumed) soundSession.select(SoundMode.ADAPTIVE)
+                else enableAdaptiveAfterResume = true
             } else {
                 soundSession.permissionDenied()
             }
@@ -710,6 +780,15 @@ class MainActivity : Activity() {
     @Deprecated("Uses the system Bluetooth approval screens.")
     override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
         super.onActivityResult(requestCode, resultCode, data)
+        if (requestCode == EXPORT_ADAPTIVE_LOG) {
+            if (resultCode == RESULT_OK) data?.data?.let { destination ->
+                (application as ControllerApplication).soundLog.export(contentResolver, destination) { saved ->
+                    val message = if (saved) "Adaptive log saved." else "Could not export the adaptive log."
+                    Toast.makeText(applicationContext, message, Toast.LENGTH_SHORT).show()
+                }
+            }
+            return
+        }
         when (requestCode) {
             ENABLE_BLUETOOTH -> if (resultCode == RESULT_OK) openBluetoothRemote()
                 else bluetoothStatus.text = "Turn on Bluetooth to use the arrows and OK."
@@ -903,6 +982,7 @@ class MainActivity : Activity() {
         }
     }
     companion object {
+        private const val EXPORT_ADAPTIVE_LOG = 45
         private const val MICROPHONE_PERMISSION = 44
         private const val NEARBY_PERMISSION = 41
         private const val ENABLE_BLUETOOTH = 42

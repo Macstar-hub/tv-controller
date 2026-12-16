@@ -1,8 +1,11 @@
 package com.example.gplustvagent
 
+import android.Manifest
 import android.app.Activity
 import android.content.ActivityNotFoundException
 import android.content.Intent
+import android.content.pm.PackageManager
+import android.media.projection.MediaProjectionManager
 import android.net.ConnectivityManager
 import android.os.Build
 import android.os.Bundle
@@ -17,9 +20,11 @@ import java.net.Inet4Address
 class MainActivity : Activity() {
     private lateinit var status: TextView
     private lateinit var message: TextView
+    private var approvalId: Long? = null
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        approvalId = savedInstanceState?.getLong("playbackApprovalId")?.takeIf { it > 0 }
         val service = Intent(this, TvBridgeService::class.java)
         val layout = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
@@ -74,8 +79,91 @@ class MainActivity : Activity() {
                 }
             })
         })
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+            layout.addView(LinearLayout(this).apply {
+                gravity = Gravity.CENTER
+                addView(Button(context).apply {
+                    text = "Approve / start audio capture"
+                    setOnClickListener { requestPlaybackApproval() }
+                })
+                addView(Button(context).apply {
+                    text = "Stop audio capture"
+                    setOnClickListener { PlaybackCaptureService.stop(this@MainActivity) }
+                })
+            })
+        }
         layout.addView(message)
         setContentView(layout)
+    }
+
+    private fun requestPlaybackApproval() {
+        if (approvalId != null) return
+        val id = PlaybackProbe.request()
+        if (id == null || !PlaybackProbe.needsApproval(id)) {
+            Toast.makeText(this, "Playback capture is starting or already running.", Toast.LENGTH_SHORT).show()
+            return
+        }
+        approvalId = id
+        if (checkSelfPermission(Manifest.permission.RECORD_AUDIO) != PackageManager.PERMISSION_GRANTED) {
+            requestPermissions(arrayOf(Manifest.permission.RECORD_AUDIO), AUDIO_PERMISSION)
+        } else {
+            openProjectionConsent(id)
+        }
+    }
+
+    @Suppress("DEPRECATION")
+    private fun openProjectionConsent(id: Long) {
+        if (!PlaybackProbe.isRequested(id)) {
+            approvalId = null
+            return
+        }
+        try {
+            val manager = getSystemService(MediaProjectionManager::class.java)
+            startActivityForResult(manager.createScreenCaptureIntent(), PROJECTION_CONSENT)
+        } catch (_: ActivityNotFoundException) {
+            approvalId = null
+            PlaybackProbe.finish(id, "No MediaProjection consent screen is available on this TV.")
+        } catch (_: SecurityException) {
+            approvalId = null
+            PlaybackProbe.finish(id, "TV blocked the MediaProjection consent screen.")
+        }
+    }
+
+    override fun onRequestPermissionsResult(requestCode: Int, permissions: Array<String>, results: IntArray) {
+        super.onRequestPermissionsResult(requestCode, permissions, results)
+        if (requestCode != AUDIO_PERMISSION) return
+        val id = approvalId ?: return
+        if (results.firstOrNull() == PackageManager.PERMISSION_GRANTED) {
+            openProjectionConsent(id)
+        } else {
+            approvalId = null
+            PlaybackProbe.finish(id, "TV audio capture permission was denied.", "Audio permission denied")
+        }
+    }
+
+    @Deprecated("Receives the Android MediaProjection consent result.")
+    override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
+        super.onActivityResult(requestCode, resultCode, data)
+        if (requestCode != PROJECTION_CONSENT) return
+        val id = approvalId ?: return
+        approvalId = null
+        if (!PlaybackProbe.isRequested(id)) return
+        if (resultCode != RESULT_OK || data == null) {
+            PlaybackProbe.finish(id, "MediaProjection permission was denied or cancelled.", "Denied")
+            return
+        }
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.Q) return
+        PlaybackProbe.update(id) { it.copy(consent = "Granted") }
+        try {
+            PlaybackCaptureService.launch(this, id, data)
+        } catch (error: RuntimeException) {
+            PlaybackProbe.finish(id, error.message ?: "Android did not start the playback service.")
+        }
+    }
+
+    override fun onSaveInstanceState(outState: Bundle) {
+        super.onSaveInstanceState(outState)
+        approvalId?.let { outState.putLong("playbackApprovalId", it) }
     }
 
     override fun onStart() {
@@ -103,5 +191,10 @@ class MainActivity : Activity() {
             "Connection code: ${TvBridgeService.connectionCode(this)}\n" +
             if (TvPointerService.active != null) "Navigation: enabled" else "Navigation: enable GPlus TV Navigation in Accessibility"
         message.text = TvBridgeService.lastMessage
+    }
+
+    companion object {
+        private const val AUDIO_PERMISSION = 61
+        private const val PROJECTION_CONSENT = 62
     }
 }

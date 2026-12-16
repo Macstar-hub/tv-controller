@@ -252,6 +252,75 @@ class AdaptiveVolumeControllerTest {
         assertNull(rig.target())
     }
 
+    @Test
+    fun decisionExplainsCalibrationThresholdAndPendingTvWrite() {
+        val rig = Rig()
+        rig.sample(-50.0)
+        assertEquals("Calibrating baseline", rig.controller.decision(rig.now).reason)
+        rig.sample(-50.0, count = 2)
+        assertEquals("Noise below increase threshold", rig.controller.decision(rig.now).reason)
+        rig.sample(-40.0, count = 2)
+        assertEquals("Waiting for sustained increase", rig.controller.decision(rig.now).reason)
+        rig.sample(-40.0, count = 3)
+        assertEquals(9, rig.controller.decision(rig.now).target)
+        rig.controller.beginAdjustment(9)
+        assertEquals("Waiting for volume write acknowledgement", rig.controller.decision(rig.now).reason)
+    }
+
+    @Test
+    fun tenStepSettingCanReachItsCapAndGraduallyReturnToCalibration() {
+        val rig = calibrated(config.copy(settlingMs = 0), tv.copy(max = 100))
+        rig.controller.maxBoostSteps = 10
+        rig.sample(-37.0, count = 6)
+        for (next in 9..18) {
+            rig.adjust(next)
+            rig.sample(-37.0, count = 10)
+        }
+        assertNull(rig.target())
+        assertEquals(18, rig.controller.volume?.level)
+
+        rig.sample(-52.0, count = 60)
+        for (next in 17 downTo 8) {
+            rig.adjust(next)
+            rig.sample(-52.0, count = 32)
+            assertNull(rig.target())
+            rig.sample(-52.0)
+        }
+        assertNull(rig.target())
+        assertEquals(8, rig.controller.volume?.level)
+    }
+
+    @Test
+    fun loweringAnActiveBoostLimitReturnsOneStepAtATimeEvenWhileNoiseIsHigh() {
+        val rig = calibrated(config.copy(settlingMs = 0))
+        rig.sample(-37.0, count = 6)
+        for (next in 9..11) {
+            rig.adjust(next)
+            rig.sample(-37.0, count = 10)
+        }
+
+        rig.controller.maxBoostSteps = 1
+        rig.adjust(10)
+        rig.sample(-37.0, count = 29)
+        assertNull(rig.target())
+        rig.sample(-37.0)
+        rig.adjust(9)
+        rig.sample(-37.0, count = 40)
+        assertNull(rig.target())
+    }
+
+    @Test
+    fun shortMedianRiseDoesNotResetSlowReleaseWhenTheSlowEstimateRemainsLow() {
+        val rig = calibrated(config.copy(settlingMs = 0))
+        rig.sample(-46.0, count = 6)
+        rig.adjust(9)
+        rig.sample(-55.0, count = 18)
+        rig.sample(-48.0, count = 2)
+        assertTrue(rig.controller.releaseDelta!! <= 1)
+        while (rig.target() == null && rig.now < 5_500) rig.sample(-55.0)
+        assertEquals(8, rig.target())
+    }
+
     private fun calibrated(settings: AdaptiveVolumeConfig = config, snapshot: TvVolume = tv) =
         Rig(settings, snapshot).apply { sample(-50.0, settings.calibrationSamples) }
 
