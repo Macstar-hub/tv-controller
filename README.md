@@ -115,3 +115,30 @@ Connect both devices to the same network. Open TV Agent, start remote control, a
 `AudioRecord initialized: Yes` confirms initialization. An increasing frame count confirms PCM reads, which may contain silence. Evidence of playback capture requires non-zero samples that track playback and pause in the app being tested. The probe cannot identify the app that contributed to the eligible audio mix.
 
 If the phone cannot load diagnostics, check the TV Agent version, network, and connection code. If initialization fails, use **Copy diagnostics** to inspect the TV API level and the last error. If frames accumulate but the meter reads zero during playback, check that content is playing and try another eligible app or video. A successful result on one app or one video does not establish support for all content.
+
+## Adaptive Volume - Sound Reference (experimental)
+
+The existing **Adaptive Mode** is the default. The separate **Sound Settings → Adaptive Volume - Sound Reference** screen runs a foreground-only diagnostic session. Starting this test stops legacy Adaptive Mode if it was listening. Use the existing toggle to switch back. Quiet Mode suppresses experimental suggestions. This experiment reads TV volume and displays suggestions only.
+
+1. Install the two updated APKs and start TV Agent remote control. Approve **Audio Playback Capture** from TV Agent and wait for it to start.
+2. Select **Toggle LAN sound reference** on the TV to allow PCM reference sharing for that playback capture session, then return to the media app. Each new playback capture requires opting in again.
+3. On the mobile diagnostics screen, select **Start diagnostic test** and grant microphone access. Keep the phone in a fixed listening position. Start in a quiet room so the filter can converge and measure the residual noise floor.
+4. Select the matching **Scenario** before each trial, then use **Copy test measurements** to collect the timestamped metrics. When changing TV volume, compare the pre-change ambient estimate to the result after the **relearning** period. Exit the screen to stop microphone capture and network polling, or stop Playback Capture on the TV to revoke the reference. The mobile app retains the recent diagnostic rows until the screen is closed.
+
+Test each scenario separately.
+
+| Scenario | Check |
+| --- | --- |
+| TV playing, quiet room | A stable delay and lower residual than the microphone alone |
+| Talking near the phone | The residual increases during speech if synchronization remains reliable |
+| Background noise | Sustained residual increase and a proposed step after the persistence period |
+| Change TV volume while playing | Suggestions pause while the filter relearns. A gain change alone should not keep the ambient estimate elevated |
+| Mute TV while playing | A digital reference can remain present. Weak microphone or echo evidence should suspend proposals |
+| Pause playback | Silent or low TV PCM suspends ambient estimation |
+| Stop playback | Reference becomes unavailable or silent and no proposal is shown |
+| Sudden transient | Inspect the residual spike and verify there is no immediate increase |
+| Interrupt and restore reference | Turn off LAN sound reference, verify the hold, then re-enable and verify relearning |
+
+Both inputs are 48 kHz mono PCM16. TV Agent shares only a short in-memory PCM tail via the existing authenticated local network. Use a trusted LAN since its existing HTTP transport is cleartext. The phone aligns device monotonic clocks from low-latency requests, buffers the mic stream behind the reference, searches for correlation, and downsamples both streams with a low-pass FIR filter to 8 kHz. A 96-tap normalized least-mean-squares (NLMS) adaptive filter estimates a linear echo path. WebRTC APM exposes the reverse and capture streams through a native C++ API and would require wiring JNI and Android ABI builds into this project. The experimental Kotlin path adds no native or external dependency.
+
+The delay includes capture and playback buffering and is approximate. Large room reverberation, clipping, nonlinear TV processing, unstable clocks, highly periodic audio, movement, or loud speech can prevent reliable cancellation. The correlation and echo-reduction values are diagnostic estimates. Evidence of convergence and actual suppression must be checked on the TV and phone. No raw samples are written to disk.

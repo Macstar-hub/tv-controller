@@ -65,6 +65,7 @@ internal class PlaybackAudioCapture(
                     offset += count
                     frames += count
                     if (offset < window.size) continue
+                    PlaybackReferenceBuffer.offer(id, frames / window.size, SystemClock.elapsedRealtimeNanos(), window)
                     val level = PlaybackAudioAnalyzer.analyze(window, offset)
                     val elapsed = SystemClock.elapsedRealtime() - started
                     PlaybackProbe.update(id) {
@@ -75,6 +76,7 @@ internal class PlaybackAudioCapture(
             } catch (error: RuntimeException) {
                 if (running) onError(error.message ?: "Playback AudioRecord failed.")
             } finally {
+                PlaybackReferenceBuffer.end(id)
                 synchronized(lock) {
                     recorder?.let { record ->
                         if (record.recordingState == AudioRecord.RECORDSTATE_RECORDING) runCatching { record.stop() }

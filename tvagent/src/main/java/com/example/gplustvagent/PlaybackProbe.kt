@@ -38,6 +38,8 @@ internal object PlaybackProbe {
         it.id == id && it.status == PlaybackStatus.REQUESTING && it.consent != "Granted"
     }
 
+    fun runningCaptureId(): Long? = current.takeIf { it.status == PlaybackStatus.CAPTURING }?.id
+
     fun isRequested(id: Long) = current.let { it.id == id && it.status == PlaybackStatus.REQUESTING }
     fun isActive(id: Long) = current.let {
         it.id == id && (it.status == PlaybackStatus.REQUESTING || it.status == PlaybackStatus.CAPTURING)
