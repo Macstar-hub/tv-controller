@@ -49,12 +49,15 @@ internal class BluetoothDpad(
         }
     }
 
+    val isConnected get() = connected != null
+
     fun resume(lastAddress: String?) {
         val returning = !foreground
         foreground = true
-        if (!returning) return
+        val restoring = selected == null && lastAddress != null
+        if (!returning && !restoring) return
         retry = 0
-        if (selected == null && lastAddress != null) {
+        if (restoring) {
             selected = runCatching { adapter.bondedDevices.firstOrNull { it.address == lastAddress } }.getOrNull()
         }
         when {
@@ -62,6 +65,20 @@ internal class BluetoothDpad(
             selected != null -> reconnectSelected()
             registrationRequested -> prepare()
         }
+    }
+
+    fun recoverIfDisconnected() {
+        if (foreground && selected != null && connected == null && connectionDeadline == 0L &&
+            !gettingProfile && !registering
+        ) {
+            retry = 0
+            main.removeCallbacks(reconnect)
+            reconnectSelected()
+        }
+    }
+
+    fun clearPendingUiAction() {
+        onReady = null
     }
 
     fun pause() {
@@ -173,7 +190,7 @@ internal class BluetoothDpad(
                 connected = null
                 bootModeHost = null
                 onStatus(if (foreground) "Restoring Bluetooth remote…" else "Bluetooth paused while the app is in the background.")
-                queueReconnect("Android stopped Bluetooth HID. Keep GPlus Controller open and retry.")
+                queueReconnect("Android stopped Bluetooth HID. Tap Bluetooth remote to retry.")
                 return
             }
             if (foreground) {
@@ -376,7 +393,10 @@ internal class BluetoothDpad(
     override fun close() {
         closed = true
         onReady = null
-        main.removeCallbacksAndMessages(null)
+        main.removeCallbacks(reconnect)
+        main.removeCallbacks(profileTimeout)
+        main.removeCallbacks(registrationTimeout)
+        clearConnectionWait()
         profile?.let { hid ->
             runCatching { hid.unregisterApp() }
             runCatching { adapter.closeProfileProxy(BluetoothProfile.HID_DEVICE, hid) }

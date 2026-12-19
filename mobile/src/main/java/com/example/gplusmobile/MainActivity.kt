@@ -77,29 +77,22 @@ class MainActivity : Activity() {
             }
         }
     }
-    private var bluetooth: BluetoothDpad? = null
-    private var bluetoothForeground = false
+    private val bluetoothSession get() = (application as ControllerApplication).bluetoothRemote
+    private val bluetooth get() = bluetoothSession.remote
     private lateinit var bluetoothStatus: TextView
-    private val bluetoothPreferences by lazy { getSharedPreferences("bluetooth_remote", MODE_PRIVATE) }
 
-    @SuppressLint("MissingPermission")
     override fun onResume() {
         super.onResume()
         activityResumed = true
         soundSession.updateConnection(tvConnection())
         soundSession.resume(pages.displayedChild == 1, ::renderSoundSettings)
         playbackProbePanel.setVisible(pages.displayedChild == 1)
-        bluetoothForeground = true
-        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.P) return
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S &&
-            checkSelfPermission(Manifest.permission.BLUETOOTH_CONNECT) != PackageManager.PERMISSION_GRANTED
-        ) return
-        val lastTv = bluetoothPreferences.getString("last_tv", null)
-        if (lastTv != null && bluetooth == null) {
-            val adapter = getSystemService(BluetoothManager::class.java)?.adapter
-            if (adapter?.isEnabled == true) bluetoothController(adapter)
+        bluetoothSession.attach { status ->
+            bluetoothStatus.text = status
+            if (gyroPointer.active && !lanMousePad.enabled) {
+                bluetooth?.mouseUnavailableReason?.let(::stopMousePad)
+            }
         }
-        bluetooth?.resume(lastTv)
     }
 
     override fun onPostResume() {
@@ -115,14 +108,12 @@ class MainActivity : Activity() {
         playbackProbePanel.setVisible(false)
         stopMousePad()
         soundSession.pause()
-        bluetoothForeground = false
-        bluetooth?.pause()
+        bluetoothSession.detach()
         super.onPause()
     }
 
     override fun onDestroy() {
         lanMousePad.close()
-        bluetooth?.close()
         super.onDestroy()
     }
 
@@ -697,24 +688,8 @@ class MainActivity : Activity() {
             launchBluetoothSettings(Intent(BluetoothAdapter.ACTION_REQUEST_ENABLE), ENABLE_BLUETOOTH)
             return
         }
-        showBluetoothTargets(bluetoothController(adapter))
+        showBluetoothTargets(bluetoothSession.controller(adapter))
     }
-
-    private fun bluetoothController(adapter: BluetoothAdapter): BluetoothDpad =
-        bluetooth ?: BluetoothDpad(
-            applicationContext,
-            adapter,
-            onStatus = {
-                bluetoothStatus.text = it
-                if (gyroPointer.active && !lanMousePad.enabled) {
-                    bluetooth?.mouseUnavailableReason?.let(::stopMousePad)
-                }
-            },
-            onConnected = { address -> bluetoothPreferences.edit().putString("last_tv", address).apply() },
-        ).also {
-            bluetooth = it
-            if (bluetoothForeground) it.resume(bluetoothPreferences.getString("last_tv", null))
-        }
 
     private fun showBluetoothTargets(remote: BluetoothDpad) {
         if (isFinishing || isDestroyed) return
@@ -731,10 +706,14 @@ class MainActivity : Activity() {
                 .setNegativeButton("Cancel", null)
         } else {
             dialog.setItems(devices.map(remote::label).toTypedArray()) { _, index ->
-                remote.connect(devices[index])
+                bluetoothSession.connect(devices[index])
             }
                 .setNeutralButton("Pair new TV") { _, _ -> remote.prepare { makePhoneDiscoverable() } }
-                .setNegativeButton("Cancel", null)
+            if (bluetoothSession.hasActiveSession) {
+                dialog.setNegativeButton("Disconnect") { _, _ -> bluetoothSession.disconnect() }
+            } else {
+                dialog.setNegativeButton("Cancel", null)
+            }
         }
         dialog.show()
     }

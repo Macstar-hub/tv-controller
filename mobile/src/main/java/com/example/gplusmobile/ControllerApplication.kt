@@ -7,6 +7,7 @@ import android.content.pm.PackageManager
 import android.os.Build
 
 internal class ControllerApplication : Application() {
+    val bluetoothRemote by lazy { BluetoothRemoteSession(this) }
     val soundLog by lazy { SoundDiagnosticsLog(filesDir) }
 
     val soundSettings by lazy {
