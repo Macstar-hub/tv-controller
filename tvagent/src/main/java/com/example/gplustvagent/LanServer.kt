@@ -12,6 +12,14 @@ internal enum class PlaybackCommand { STATUS, REQUEST, STOP }
 
 internal enum class PointerAction { START, MOVE, CLICK, STOP }
 
+internal enum class AppShortcut { YOUTUBE, ZARFILM, V2RAY }
+
+internal enum class AppLaunchResult { OPENED, NOT_INSTALLED, FAILED }
+
+internal enum class VpnCommandResult { SENT, NOT_INSTALLED, UNSUPPORTED, FAILED }
+
+internal enum class VpnState { ON, OFF, UNKNOWN }
+
 internal data class VolumeReply(val status: String, val body: String)
 
 internal class LanServer(
@@ -24,6 +32,9 @@ internal class LanServer(
     private val playbackReference: (Long, Long) -> ByteArray,
     private val onPointer: (PointerAction, Int, Int) -> Boolean?,
     private val onNavigate: (NavigationAction) -> Boolean?,
+    private val onAppLaunch: (AppShortcut) -> AppLaunchResult,
+    private val onV2rayVpn: (Boolean) -> VpnCommandResult,
+    private val vpnState: () -> VpnState,
     private val onError: (Exception) -> Unit,
     private val keyReport: () -> String? = { null },
 ) : AutoCloseable {
@@ -76,6 +87,8 @@ internal class LanServer(
         val route = request.take(2).joinToString(" ")
         if (route == "GET /health") return reply(socket, "200 OK", "OK")
         val navigationAction = NAVIGATION_ROUTES[route]
+        val appShortcut = APP_ROUTES[route]
+        val vpnStart = VPN_ROUTES[route]
         val playbackCommand = PLAYBACK_ROUTES[route]
         val reference = referenceRoute.matchEntire(route)
         val pointerMotion = pointerMotionRoute.matchEntire(route)
@@ -86,7 +99,7 @@ internal class LanServer(
             pointerMotion != null -> PointerAction.MOVE
             else -> null
         }
-        if (route !in CONTROL_ROUTES && navigationAction == null && pointerAction == null && playbackCommand == null &&
+        if (route !in CONTROL_ROUTES && navigationAction == null && appShortcut == null && vpnStart == null && pointerAction == null && playbackCommand == null &&
             reference == null && route != KEY_REPORT_ROUTE && !volumeSetRoute.matches(route)
         ) {
             return reply(socket, "404 Not Found", "Unknown command")
@@ -99,6 +112,10 @@ internal class LanServer(
             return reply(socket, "403 Forbidden", "Check the connection code shown on the TV")
         }
         if (server.isClosed) return
+
+        if (route == "GET /vpn/status") {
+            return reply(socket, "200 OK", vpnState().name.lowercase())
+        }
 
         if (reference != null) {
             val (capture, after) = reference.destructured
@@ -154,6 +171,22 @@ internal class LanServer(
             return
         }
 
+        if (appShortcut != null) {
+            return when (onAppLaunch(appShortcut)) {
+                AppLaunchResult.OPENED -> reply(socket, "200 OK", "App opened")
+                AppLaunchResult.NOT_INSTALLED -> reply(socket, "404 Not Found", "App not installed on TV")
+                AppLaunchResult.FAILED -> reply(socket, "409 Conflict", "TV could not open app")
+            }
+        }
+        if (vpnStart != null) {
+            return when (onV2rayVpn(vpnStart)) {
+                VpnCommandResult.SENT -> reply(socket, "202 Accepted", "VPN command sent to v2rayNG")
+                VpnCommandResult.NOT_INSTALLED -> reply(socket, "404 Not Found", "v2rayNG is not installed")
+                VpnCommandResult.UNSUPPORTED -> reply(socket, "409 Conflict", "This v2rayNG version has no Tasker receiver")
+                VpnCommandResult.FAILED -> reply(socket, "500 Internal Server Error", "Could not send the VPN command")
+            }
+        }
+
         if (route == "POST /message") {
             val length = headers["content-length"]?.toIntOrNull()
             if (length == null || length < 0) return reply(socket, "400 Bad Request", "Invalid message length")
@@ -206,7 +239,7 @@ internal class LanServer(
         private val volumeSetRoute = Regex("POST /volume/set/[0-9]{1,10}")
         private const val KEY_REPORT_ROUTE = "GET /diagnostics/keys"
         private val CONTROL_ROUTES = setOf(
-            "POST /message", "POST /volume/up", "POST /volume/down", "GET /volume",
+            "POST /message", "POST /volume/up", "POST /volume/down", "GET /volume", "GET /vpn/status",
         )
         private val PLAYBACK_ROUTES = mapOf(
             "GET /playback/status" to PlaybackCommand.STATUS,
@@ -221,6 +254,15 @@ internal class LanServer(
             "POST /navigation/left" to NavigationAction.LEFT,
             "POST /navigation/right" to NavigationAction.RIGHT,
             "POST /navigation/ok" to NavigationAction.OK,
+        )
+        private val APP_ROUTES = mapOf(
+            "POST /apps/youtube" to AppShortcut.YOUTUBE,
+            "POST /apps/zarfilm" to AppShortcut.ZARFILM,
+            "POST /apps/v2ray" to AppShortcut.V2RAY,
+        )
+        private val VPN_ROUTES = mapOf(
+            "POST /vpn/v2ray/start" to true,
+            "POST /vpn/v2ray/stop" to false,
         )
     }
 }

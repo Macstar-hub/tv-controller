@@ -8,6 +8,8 @@ import android.app.Service
 import android.content.Context
 import android.content.Intent
 import android.media.AudioManager
+import android.net.ConnectivityManager
+import android.net.NetworkCapabilities
 import android.os.Build
 import android.os.Handler
 import android.os.IBinder
@@ -71,6 +73,9 @@ internal class TvBridgeService : Service() {
                 },
                 onPointer = { action, x, y -> runAccessibilityAction { pointer(action, x, y) } },
                 onNavigate = { action -> runAccessibilityAction { navigate(action) } },
+                onAppLaunch = { shortcut -> TvAppLauncher.open(this, shortcut) },
+                onV2rayVpn = { start -> V2rayVpnControl.send(this, start) },
+                vpnState = { vpnState() },
                 keyReport = { RemoteKeyReport.completed },
                 onError = { error -> main.post { if (!closed) fail(error) } },
             ).also { it.start() }
@@ -102,6 +107,16 @@ internal class TvBridgeService : Service() {
         } catch (_: SecurityException) {
             VolumeReply("409 Conflict", "Media volume is unavailable")
         }
+    }
+
+    @Suppress("DEPRECATION") // Inspect all TV networks, including a VPN that excludes this app.
+    private fun vpnState(): VpnState = try {
+        val connectivity = getSystemService(ConnectivityManager::class.java)
+        if (connectivity.allNetworks.any { network ->
+                connectivity.getNetworkCapabilities(network)?.hasTransport(NetworkCapabilities.TRANSPORT_VPN) == true
+            }) VpnState.ON else VpnState.OFF
+    } catch (_: RuntimeException) {
+        VpnState.UNKNOWN
     }
 
     private fun runAccessibilityAction(action: TvPointerService.() -> Boolean): Boolean? {

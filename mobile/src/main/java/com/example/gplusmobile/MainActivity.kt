@@ -20,6 +20,8 @@ import android.graphics.drawable.RippleDrawable
 import android.hardware.SensorManager
 import android.os.Build
 import android.os.Bundle
+import android.os.Handler
+import android.os.Looper
 import android.text.Editable
 import android.text.InputFilter
 import android.text.InputType
@@ -33,6 +35,7 @@ import android.view.inputmethod.InputMethodManager
 import android.view.View
 import android.widget.Button
 import android.widget.EditText
+import android.widget.ImageView
 import android.widget.LinearLayout
 import android.widget.ScrollView
 import android.widget.Space
@@ -42,13 +45,11 @@ import android.widget.ViewAnimator
 import java.io.IOException
 import java.net.HttpURLConnection
 import java.net.URL
-import java.util.Locale
 import kotlin.concurrent.thread
 import kotlin.math.abs
 
 class MainActivity : Activity() {
     private lateinit var pages: ViewAnimator
-    private lateinit var playbackProbePanel: PlaybackProbePanel
     private val soundSession get() = (application as ControllerApplication).soundSettings
     private var activityResumed = false
     private var enableAdaptiveAfterResume = false
@@ -80,13 +81,17 @@ class MainActivity : Activity() {
     private val bluetoothSession get() = (application as ControllerApplication).bluetoothRemote
     private val bluetooth get() = bluetoothSession.remote
     private lateinit var bluetoothStatus: TextView
+    private lateinit var vpnStatus: TextView
+    private val vpnPollHandler = Handler(Looper.getMainLooper())
+    private var vpnPollVersion = 0
+    private val vpnPoll = Runnable { pollVpnStatus() }
 
     override fun onResume() {
         super.onResume()
         activityResumed = true
         soundSession.updateConnection(tvConnection())
         soundSession.resume(pages.displayedChild == 1, ::renderSoundSettings)
-        playbackProbePanel.setVisible(pages.displayedChild == 1)
+        scheduleVpnPoll()
         bluetoothSession.attach { status ->
             bluetoothStatus.text = status
             if (gyroPointer.active && !lanMousePad.enabled) {
@@ -105,7 +110,8 @@ class MainActivity : Activity() {
 
     override fun onPause() {
         activityResumed = false
-        playbackProbePanel.setVisible(false)
+        vpnPollVersion++
+        vpnPollHandler.removeCallbacks(vpnPoll)
         stopMousePad()
         soundSession.pause()
         bluetoothSession.detach()
@@ -226,23 +232,34 @@ class MainActivity : Activity() {
         connectionPanel.addView(reportStatus)
         root.addView(connectionPanel, sectionParams())
 
-        val message = EditText(this).apply {
-            hint = "Type a message for your TV"
-            filters = arrayOf(InputFilter.LengthFilter(1000))
-            inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_FLAG_MULTI_LINE
-            minLines = 3
-            gravity = Gravity.TOP
+        textFields = listOf(ip, code)
+        val shortcuts = listOf(
+            Triple("YouTube", R.drawable.shortcut_youtube, "youtube"),
+            Triple("Zarfilm", R.drawable.shortcut_zarfilm, "zarfilm"),
+            Triple("V2Ray", R.drawable.shortcut_v2ray, "v2ray"),
+        )
+        val shortcutButtons = shortcuts.map { (label, icon, _) -> shortcutTile(label, icon) }
+        val shortcutPanel = panel("App shortcuts")
+        shortcutPanel.addView(LinearLayout(this).apply {
+            shortcutButtons.forEach { tile ->
+                addView(tile, LinearLayout.LayoutParams(0, dp(104), 1f).apply {
+                    setMargins(dp(4), dp(4), dp(4), dp(4))
+                })
+            }
+        }, fieldParams())
+        val vpnOn = Button(this).apply { text = "V2Ray VPN On" }
+        val vpnOff = Button(this).apply { text = "V2Ray VPN Off" }
+        shortcutPanel.addView(buttonRow(vpnOn, vpnOff), fieldParams())
+        vpnStatus = TextView(this).apply {
+            text = "TV VPN: Checking…"
+            setTextColor(color(R.color.remote_secondary))
+            gravity = Gravity.CENTER
+            accessibilityLiveRegion = View.ACCESSIBILITY_LIVE_REGION_POLITE
         }
-        textFields = listOf(ip, code, message)
-        val send = Button(this).apply { text = "Send to TV" }
-        val messagePanel = panel("Message")
-        messagePanel.addView(message, fieldParams())
-        messagePanel.addView(send, fieldParams())
-        root.addView(messagePanel, sectionParams())
+        shortcutPanel.addView(vpnStatus, fieldParams())
+        root.addView(shortcutPanel, sectionParams())
 
-        val soundVolumeDown = controlButton("−", "Decrease TV volume")
-        val soundVolumeUp = controlButton("+", "Increase TV volume")
-        val soundView = soundPage(soundVolumeDown, soundVolumeUp)
+        val soundView = soundPage()
         tvConnection = {
             val host = ip.text.toString().trim()
             val pin = code.text.toString()
@@ -253,6 +270,7 @@ class MainActivity : Activity() {
             override fun onTextChanged(text: CharSequence?, start: Int, before: Int, count: Int) = Unit
             override fun afterTextChanged(text: Editable?) {
                 soundSession.updateConnection(tvConnection())
+                if (activityResumed) scheduleVpnPoll()
             }
         }
         ip.addTextChangedListener(connectionWatcher)
@@ -269,16 +287,19 @@ class MainActivity : Activity() {
         root.requestFocus()
         if (intent.getBooleanExtra(AdaptiveVolumeService.OPEN_SOUND_SETTINGS, false)) showPage(1)
 
-        val bridgeButtons = listOf(back, home, volumeDown, volumeUp, send, soundVolumeDown, soundVolumeUp)
+        val bridgeButtons = listOf(back, home, volumeDown, volumeUp, vpnOn, vpnOff)
+        fun setControlsEnabled(enabled: Boolean) {
+            bridgeButtons.forEach { it.isEnabled = enabled }
+            shortcutButtons.forEach { it.isEnabled = enabled }
+        }
         fun sendCommand(path: String, body: String = "") {
             val host = ip.text.toString().trim()
             val connectionCode = code.text.toString()
             if (!isIpv4(host) || !connectionCode.matches(Regex("[0-9]{8}"))) {
                 result.text = "Enter the TV's IPv4 address and 8-digit connection code."
-                if (path.startsWith("/volume/")) soundManualResult.text = result.text
                 return
             }
-            bridgeButtons.forEach { it.isEnabled = false }
+            setControlsEnabled(false)
             result.text = "Sending…"
             thread(name = "tv-command") {
                 val outcome = try {
@@ -290,14 +311,17 @@ class MainActivity : Activity() {
                     if (isDestroyed) return@runOnUiThread
                     if (outcome.first) preferences.edit().putString("ip", host).putString("code", connectionCode).apply()
                     result.text = outcome.second
-                    if (path.startsWith("/volume/")) {
-                        soundManualResult.text = outcome.second
-                        soundSession.refresh()
-                    }
-                    bridgeButtons.forEach { it.isEnabled = true }
+                    if (path.startsWith("/volume/")) soundSession.refresh()
+                    if (path.startsWith("/vpn/")) scheduleVpnPoll(600)
+                    setControlsEnabled(true)
                 }
             }
         }
+        shortcutButtons.zip(shortcuts).forEach { (tile, shortcut) ->
+            tile.setOnClickListener { sendCommand("/apps/${shortcut.third}") }
+        }
+        vpnOn.setOnClickListener { sendCommand("/vpn/v2ray/start") }
+        vpnOff.setOnClickListener { sendCommand("/vpn/v2ray/stop") }
 
         getKeyReport.setOnClickListener {
             val host = ip.text.toString().trim()
@@ -348,21 +372,63 @@ class MainActivity : Activity() {
         }
         volumeDown.setOnClickListener(lower)
         volumeUp.setOnClickListener(raise)
-        soundVolumeDown.setOnClickListener(lower)
-        soundVolumeUp.setOnClickListener(raise)
-        send.setOnClickListener {
-            val text = message.text.toString()
-            if (text.isBlank()) result.text = "Enter a message."
-            else sendCommand("/message", text)
+    }
+
+    private fun shortcutTile(label: String, icon: Int) = LinearLayout(this).apply {
+        orientation = LinearLayout.VERTICAL
+        gravity = Gravity.CENTER
+        isClickable = true
+        isFocusable = true
+        contentDescription = "Open $label on TV"
+        val background = android.util.TypedValue()
+        theme.resolveAttribute(android.R.attr.selectableItemBackground, background, true)
+        setBackgroundResource(background.resourceId)
+        addView(ImageView(context).apply {
+            setImageResource(icon)
+            scaleType = ImageView.ScaleType.FIT_CENTER
+            contentDescription = null
+            importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
+        }, LinearLayout.LayoutParams(dp(60), dp(60)))
+        addView(TextView(context).apply {
+            text = label
+            gravity = Gravity.CENTER
+            setTextColor(color(R.color.remote_text))
+            textSize = 14f
+        }, LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(6) })
+    }
+
+    private fun scheduleVpnPoll(delayMs: Long = 0) {
+        vpnPollVersion++
+        vpnPollHandler.removeCallbacks(vpnPoll)
+        if (activityResumed) vpnPollHandler.postDelayed(vpnPoll, delayMs)
+    }
+
+    private fun pollVpnStatus() {
+        if (!activityResumed) return
+        val tv = tvConnection()
+        if (tv == null) {
+            vpnStatus.text = "TV VPN: Enter TV IP and code"
+            vpnPollHandler.postDelayed(vpnPoll, 3_000)
+            return
+        }
+        val version = vpnPollVersion
+        thread(name = "tv-vpn-status") {
+            val state = runCatching { fetchVpnStatus(tv) }.getOrElse { "Unavailable" }
+            runOnUiThread {
+                if (!activityResumed || version != vpnPollVersion) return@runOnUiThread
+                if (tvConnection() != tv) {
+                    scheduleVpnPoll()
+                    return@runOnUiThread
+                }
+                vpnStatus.text = "TV VPN: $state"
+                vpnPollHandler.postDelayed(vpnPoll, 3_000)
+            }
         }
     }
 
     private lateinit var quietButton: Button
     private lateinit var adaptiveButton: Button
-    private lateinit var calibrateButton: Button
     private lateinit var soundStatus: TextView
-    private lateinit var soundDiagnostics: TextView
-    private lateinit var soundManualResult: TextView
 
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
@@ -372,7 +438,7 @@ class MainActivity : Activity() {
 
     private lateinit var boostLimitButton: Button
 
-    private fun soundPage(volumeDown: Button, volumeUp: Button) = ScrollView(this).apply {
+    private fun soundPage() = ScrollView(this).apply {
         isFillViewport = true
         addView(LinearLayout(context).apply {
             orientation = LinearLayout.VERTICAL
@@ -414,14 +480,6 @@ class MainActivity : Activity() {
             }
             modes.addView(quietButton, fieldParams())
             modes.addView(adaptiveButton, fieldParams())
-            modes.addView(Button(context).apply {
-                text = "Adaptive Volume - Sound Reference"
-                setOnClickListener {
-                    val tv = tvConnection()
-                    if (tv != null) startActivity(SoundReferenceActivity.intent(this@MainActivity, tv))
-                    else Toast.makeText(context, "Enter the TV IP address and connection code first.", Toast.LENGTH_LONG).show()
-                }
-            }, fieldParams())
             boostLimitButton = Button(context).apply {
                 setOnClickListener {
                     val options = AdaptiveVolumeController.BOOST_STEPS_RANGE
@@ -437,49 +495,7 @@ class MainActivity : Activity() {
                 }
             }
             modes.addView(boostLimitButton, fieldParams())
-            modes.addView(soundText().apply {
-                text = "Adaptive Mode listens to room and TV sound even while the phone is locked. Stop it here or from the Adaptive Volume notification."
-            }, fieldParams())
-            val rocker = rocker("TV volume", volumeUp, volumeDown)
-            modes.addView(rocker, LinearLayout.LayoutParams(dp(132), -2).apply {
-                gravity = Gravity.CENTER_HORIZONTAL
-                topMargin = dp(8)
-            })
-            soundManualResult = soundText().apply { accessibilityLiveRegion = View.ACCESSIBILITY_LIVE_REGION_POLITE }
-            modes.addView(soundManualResult)
             addView(modes, sectionParams())
-
-            val diagnostics = panel("Diagnostics")
-            soundDiagnostics = soundText()
-            diagnostics.addView(soundDiagnostics, fieldParams())
-            calibrateButton = Button(context).apply {
-                text = "Restart calibration"
-                setOnClickListener { soundSession.recalibrate() }
-            }
-            diagnostics.addView(calibrateButton, fieldParams())
-            diagnostics.addView(Button(context).apply {
-                text = "Recent measurements and decisions"
-                setOnClickListener { showSoundHistory() }
-            }, fieldParams())
-            diagnostics.addView(Button(context).apply {
-                text = "Export adaptive log (CSV)"
-                setOnClickListener {
-                    try {
-                        startActivityForResult(Intent(Intent.ACTION_CREATE_DOCUMENT).apply {
-                            addCategory(Intent.CATEGORY_OPENABLE)
-                            type = "text/csv"
-                            putExtra(Intent.EXTRA_TITLE, "adaptive-volume.csv")
-                        }, EXPORT_ADAPTIVE_LOG)
-                    } catch (_: ActivityNotFoundException) {
-                        Toast.makeText(context, "A document picker is required to export the log.", Toast.LENGTH_LONG).show()
-                    }
-                }
-            }, fieldParams())
-            addView(diagnostics, sectionParams())
-
-            val playback = panel("TV Audio Playback Capture")
-            playbackProbePanel = PlaybackProbePanel(playback, { tvConnection() }, ::soundText, ::fieldParams)
-            addView(playback, sectionParams())
         })
     }
 
@@ -492,56 +508,13 @@ class MainActivity : Activity() {
         val controller = soundSession.controller
         val quiet = controller.mode == SoundMode.QUIET
         val adaptive = controller.mode == SoundMode.ADAPTIVE
-        fun level(value: Double?, unit: String) =
-            value?.let { String.format(Locale.US, "%.1f %s", it, unit) } ?: "—"
-
         quietButton.text = if (quiet) "Turn Quiet Mode off" else "Turn Quiet Mode on · volume 6"
-        adaptiveButton.text = if (adaptive) "Turn Adaptive Mode off" else "Turn Adaptive Mode on"
+        adaptiveButton.text = if (adaptive) "Turn Adaptive Volume off" else "Turn Adaptive Volume on"
         val boost = controller.maxBoostSteps
         boostLimitButton.text = "Maximum Adaptive boost · +$boost ${if (boost == 1) "step" else "steps"}"
-        calibrateButton.isEnabled = adaptive
-        fun seconds(ms: Long) = String.format(Locale.US, "%.1fs", ms / 1_000.0)
         val tv = controller.volume?.let { "${it.level}  ·  range ${it.min}–${it.max}" } ?: "—"
         val status = "${soundSession.state}  ·  TV volume $tv"
         if (soundStatus.text.toString() != status) soundStatus.text = status
-        soundDiagnostics.text = listOf(
-            "Mode: ${controller.mode.label}",
-            "Quiet: ${if (quiet) "On" else "Off"}  ·  Adaptive: ${if (adaptive) "On" else "Off"}",
-            "Microphone permission: " + if (checkSelfPermission(Manifest.permission.RECORD_AUDIO) ==
-                PackageManager.PERMISSION_GRANTED) "Granted" else "Required",
-            "Microphone: ${soundSession.recordingStatus}",
-            "Calibration: " + when {
-                !adaptive -> "Inactive"
-                controller.baseline != null -> "Complete"
-                else -> "${seconds(controller.calibrationProgress * AudioMeasurementProcessor.WINDOW_MS)} / " +
-                    seconds(controller.calibrationTotal * AudioMeasurementProcessor.WINDOW_MS)
-            },
-            "Raw microphone: ${level(controller.measured, "dBFS")}",
-            "Fast EMA: ${level(controller.fastEma, "dBFS")}",
-            "Slow EMA: ${level(controller.slowEma, "dBFS")}",
-            "Baseline: ${level(controller.baseline, "dBFS")}",
-            "Noise delta: ${level(controller.delta, "dB")} fast · ${level(controller.releaseDelta, "dB")} slow",
-            "Increase cooldown: ${seconds(soundSession.increaseCooldown)}",
-            "Decrease cooldown: ${seconds(soundSession.decreaseCooldown)}",
-            "Settling: ${if (soundSession.settling) "Yes" else "No"}",
-            "Quiet cooldown: ${seconds(soundSession.quietCooldown)}",
-            "Last adjustment: ${controller.lastAdjustment ?: "—"}",
-            "Last error: ${controller.error ?: "—"}",
-            if (soundSession.logWriteFailed) "Could not save the latest diagnostics to device storage." else null,
-        ).filterNotNull().joinToString("\n")
-    }
-
-    private fun showSoundHistory() {
-        val report = soundText().apply {
-            text = soundSession.history.joinToString("\n").ifBlank { "No measurements or decisions yet." }
-            setTextIsSelectable(true)
-            setPadding(dp(20), dp(8), dp(20), dp(8))
-        }
-        AlertDialog.Builder(this)
-            .setTitle("Recent measurements and decisions")
-            .setView(ScrollView(this).apply { addView(report) })
-            .setPositiveButton("Close", null)
-            .show()
     }
 
     private fun showPage(page: Int) {
@@ -561,7 +534,6 @@ class MainActivity : Activity() {
         pages.displayedChild = page
         pages.currentView.requestFocus()
         soundSession.setVisible(page == 1)
-        playbackProbePanel.setVisible(activityResumed && page == 1)
     }
 
     @Suppress("DEPRECATION", "OVERRIDE_DEPRECATION")
@@ -767,15 +739,6 @@ class MainActivity : Activity() {
     @Deprecated("Uses the system Bluetooth approval screens.")
     override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
         super.onActivityResult(requestCode, resultCode, data)
-        if (requestCode == EXPORT_ADAPTIVE_LOG) {
-            if (resultCode == RESULT_OK) data?.data?.let { destination ->
-                (application as ControllerApplication).soundLog.export(contentResolver, destination) { saved ->
-                    val message = if (saved) "Adaptive log saved." else "Could not export the adaptive log."
-                    Toast.makeText(applicationContext, message, Toast.LENGTH_SHORT).show()
-                }
-            }
-            return
-        }
         when (requestCode) {
             ENABLE_BLUETOOTH -> if (resultCode == RESULT_OK) openBluetoothRemote()
                 else bluetoothStatus.text = "Turn on Bluetooth to use the arrows and OK."
@@ -885,6 +848,28 @@ class MainActivity : Activity() {
         }
     }
 
+    private fun fetchVpnStatus(tv: TvConnection): String {
+        val connection = URL("http", tv.host, 8765, "/vpn/status").openConnection() as HttpURLConnection
+        try {
+            connection.instanceFollowRedirects = false
+            connection.connectTimeout = 1_500
+            connection.readTimeout = 1_500
+            connection.setRequestProperty("X-Bridge-Code", tv.code)
+            return when (connection.responseCode) {
+                200 -> when (connection.inputStream.bufferedReader(Charsets.UTF_8).use { it.readText().trim() }) {
+                    "on" -> "On"
+                    "off" -> "Off"
+                    else -> "Unknown"
+                }
+                403 -> "Check TV code"
+                404 -> "Update TV Agent"
+                else -> "Unavailable"
+            }
+        } finally {
+            connection.disconnect()
+        }
+    }
+
     private fun fetchKeyReport(host: String, code: String): String? {
         val connection = URL("http", host, 8765, "/diagnostics/keys").openConnection() as HttpURLConnection
         try {
@@ -948,20 +933,36 @@ class MainActivity : Activity() {
             connection.outputStream.use { it.write(bytes) }
             val status = connection.responseCode
             return when (status) {
+                202 -> true to if (path.endsWith("/start")) {
+                    "Start sent to v2rayNG. Check VPN status on TV."
+                } else {
+                    "Stop sent to v2rayNG. Check VPN status on TV."
+                }
                 200 -> true to when (path) {
-                    "/message" -> "Message sent."
                     "/navigation/back" -> "Back sent."
                     "/navigation/home" -> "Home sent."
+                    "/apps/youtube" -> "YouTube opened on TV."
+                    "/apps/zarfilm" -> "Zarfilm opened on TV."
+                    "/apps/v2ray" -> "V2Ray opened on TV."
                     else -> "Volume command sent."
                 }
                 403 -> false to "Check the connection code shown on the TV."
-                404 -> false to "Update GPlus TV Agent to use this control."
+                404 -> false to if (path.startsWith("/vpn/")) {
+                    "v2rayNG is not installed, or TV Agent needs updating."
+                } else if (path.startsWith("/apps/")) {
+                    "App not found on TV. Install it or update TV Agent."
+                } else "Update GPlus TV Agent to use this control."
                 428 -> false to "On the TV, open Navigation settings and enable GPlus TV Navigation."
                 409 -> false to if (path.startsWith("/navigation/")) {
                     "This screen did not offer that navigation action."
+                } else if (path.startsWith("/vpn/")) {
+                    "This v2rayNG version does not support remote control."
+                } else if (path.startsWith("/apps/")) {
+                    "The TV could not open this app."
                 } else {
                     "The TV does not allow this volume change."
                 }
+                500 -> false to "TV Agent could not send the VPN command."
                 else -> false to "TV returned HTTP $status."
             }
         } finally {
@@ -969,7 +970,6 @@ class MainActivity : Activity() {
         }
     }
     companion object {
-        private const val EXPORT_ADAPTIVE_LOG = 45
         private const val MICROPHONE_PERMISSION = 44
         private const val NEARBY_PERMISSION = 41
         private const val ENABLE_BLUETOOTH = 42
