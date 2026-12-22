@@ -21,6 +21,7 @@ internal class LanServer(
     private val onVolume: (Boolean) -> Boolean,
     private val mediaVolume: (target: Int?, expected: Int?) -> VolumeReply,
     private val onPlayback: (PlaybackCommand) -> String,
+    private val playbackReference: (Long, Long) -> ByteArray,
     private val onPointer: (PointerAction, Int, Int) -> Boolean?,
     private val onNavigate: (NavigationAction) -> Boolean?,
     private val onError: (Exception) -> Unit,
@@ -76,6 +77,7 @@ internal class LanServer(
         if (route == "GET /health") return reply(socket, "200 OK", "OK")
         val navigationAction = NAVIGATION_ROUTES[route]
         val playbackCommand = PLAYBACK_ROUTES[route]
+        val reference = referenceRoute.matchEntire(route)
         val pointerMotion = pointerMotionRoute.matchEntire(route)
         val pointerAction = when {
             route == "POST /pointer/start" -> PointerAction.START
@@ -85,7 +87,7 @@ internal class LanServer(
             else -> null
         }
         if (route !in CONTROL_ROUTES && navigationAction == null && pointerAction == null && playbackCommand == null &&
-            route != KEY_REPORT_ROUTE && !volumeSetRoute.matches(route)
+            reference == null && route != KEY_REPORT_ROUTE && !volumeSetRoute.matches(route)
         ) {
             return reply(socket, "404 Not Found", "Unknown command")
         }
@@ -98,6 +100,10 @@ internal class LanServer(
         }
         if (server.isClosed) return
 
+        if (reference != null) {
+            val (capture, after) = reference.destructured
+            return reply(socket, "200 OK", playbackReference(capture.toLong(), after.toLong()), "application/octet-stream")
+        }
         if (playbackCommand != null) {
             return reply(socket, "200 OK", onPlayback(playbackCommand), "application/json")
         }
@@ -172,11 +178,14 @@ internal class LanServer(
     }
 
     private fun reply(socket: Socket, status: String, message: String, contentType: String = "text/plain") {
-        val body = message.toByteArray(Charsets.UTF_8)
+        reply(socket, status, message.toByteArray(Charsets.UTF_8), "$contentType; charset=utf-8")
+    }
+
+    private fun reply(socket: Socket, status: String, body: ByteArray, contentType: String) {
         val header = if (status.startsWith("204 ")) {
             "HTTP/1.1 $status\r\nConnection: close\r\n\r\n"
         } else {
-            "HTTP/1.1 $status\r\nContent-Type: $contentType; charset=utf-8\r\n" +
+            "HTTP/1.1 $status\r\nContent-Type: $contentType\r\n" +
                 "Content-Length: ${body.size}\r\nConnection: close\r\n\r\n"
         }
         socket.getOutputStream().apply {
@@ -192,6 +201,7 @@ internal class LanServer(
 
     companion object {
         const val PORT = 8765
+        private val referenceRoute = Regex("GET /playback/reference/([0-9]{1,18})/([0-9]{1,18})")
         private val pointerMotionRoute = Regex("POST /pointer/(move|click)/(-?[0-9]{1,4})/(-?[0-9]{1,4})")
         private val volumeSetRoute = Regex("POST /volume/set/[0-9]{1,10}")
         private const val KEY_REPORT_ROUTE = "GET /diagnostics/keys"

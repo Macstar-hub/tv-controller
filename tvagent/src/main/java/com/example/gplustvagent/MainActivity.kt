@@ -90,6 +90,18 @@ class MainActivity : Activity() {
                     text = "Stop audio capture"
                     setOnClickListener { PlaybackCaptureService.stop(this@MainActivity) }
                 })
+                addView(Button(context).apply {
+                    text = "Toggle LAN sound reference"
+                    setOnClickListener {
+                        val id = PlaybackProbe.runningCaptureId()
+                        val result = when {
+                            id == null -> "Start and approve audio capture first."
+                            PlaybackReferenceBuffer.toggle(id) -> "LAN sound reference allowed for this capture."
+                            else -> "LAN sound reference stopped."
+                        }
+                        Toast.makeText(context, result, Toast.LENGTH_SHORT).show()
+                    }
+                })
             })
         }
         layout.addView(message)

@@ -1,0 +1,17 @@
+# Index project sources, excluding generated Android files and local device data.
+.git/
+.gradle/
+.kotlin/
+.idea/
+build/
+graphify-out/
+local.properties
+*.apk
+*.aab
+*.jar
+*.jks
+*.keystore
+*.csv
+*.log
+.env
+.env.*

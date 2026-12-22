@@ -66,6 +66,9 @@ internal class TvBridgeService : Service() {
                     }
                     PlaybackProbe.json()
                 },
+                playbackReference = { capture, after ->
+                    PlaybackReferenceBuffer.packet(PlaybackProbe.runningCaptureId(), capture, after)
+                },
                 onPointer = { action, x, y -> runAccessibilityAction { pointer(action, x, y) } },
                 onNavigate = { action -> runAccessibilityAction { navigate(action) } },
                 keyReport = { RemoteKeyReport.completed },

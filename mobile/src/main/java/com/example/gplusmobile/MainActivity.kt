@@ -414,6 +414,14 @@ class MainActivity : Activity() {
             }
             modes.addView(quietButton, fieldParams())
             modes.addView(adaptiveButton, fieldParams())
+            modes.addView(Button(context).apply {
+                text = "Adaptive Volume - Sound Reference"
+                setOnClickListener {
+                    val tv = tvConnection()
+                    if (tv != null) startActivity(SoundReferenceActivity.intent(this@MainActivity, tv))
+                    else Toast.makeText(context, "Enter the TV IP address and connection code first.", Toast.LENGTH_LONG).show()
+                }
+            }, fieldParams())
             boostLimitButton = Button(context).apply {
                 setOnClickListener {
                     val options = AdaptiveVolumeController.BOOST_STEPS_RANGE
