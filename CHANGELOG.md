@@ -1,5 +1,25 @@
 # Changelog
 
+## 4.2.10
+
+### Mobile volume widget
+
+- Added a resizable home-screen widget with volume down and up controls using the saved TV IP and connection code.
+- Gave the widget a compact translucent background, the app name, matching larger buttons, and command status or connection errors.
+- Widget volume presses count as manual control and stop an active Adaptive Volume session.
+
+### Manual TV keyboard
+
+- Added a **Keyboard** button to the mobile remote. It opens the phone keyboard on demand and sends English letters, digits, punctuation, spaces, Backspace, and Search/Enter through the existing Bluetooth HID connection.
+- Supports typed edits and pasted ASCII text, and stops queued keystrokes when the keyboard closes or Bluetooth disconnects.
+- Removed the experimental automatic search-field detection. The TV Agent does not need an update for this keyboard.
+- Bluetooth HID keyboard reports use the TV's physical keyboard layout. Unicode text such as Persian is not sent by this implementation.
+
+### Verification
+
+- Built the mobile debug APK and ran mobile unit tests, including the printable ASCII HID mapping tests.
+- The manual keyboard and widget were not verified on a physical phone and TV in this environment.
+
 ## 4.2.2
 
 ### Mobile sound cleanup

@@ -16,16 +16,24 @@ Install `tvagent-debug.apk` on the TV and `mobile-debug.apk` on the phone. Updat
 
 1. Connect the TV and phone to the same trusted local network.
 2. Open **GPlus TV Agent** on the TV and select **Start remote control**. Note the TV IP and connection code.
-3. Enter both values in **GPlus Controller**, then tap **Volume +** or **Volume −**. You can also send a message, which appears when you open the TV app.
+3. Enter both values in **GPlus Controller**, then tap **Volume +** or **Volume −**. The app also provides YouTube, Zarfilm, and V2Ray shortcuts.
 4. You can press Home on the TV and switch apps. The foreground service keeps listening while the TV is awake and connected. Select **Stop** in the TV app or its service notification to end the session.
 
 After a TV reboot or force-stop, open the TV app and start it again. The controls adjust Android media volume. Fixed-volume audio output and some HDMI or external sound systems may require their own remote.
+
+### Phone home-screen widget
+
+After successfully controlling the TV once in the phone app, add **GPlus Controller → TV Volume** from your Android launcher's widget picker. Tap **−** or **+** to adjust the TV media volume without opening the app. The widget uses the last saved TV IP and connection code and shows a short result or connection error after each tap. The TV Agent must be running and reachable on the same local network.
 
 ## Navigation
 
 For **Back** and **Home**, open **GPlus TV Agent → Navigation settings**, enable **GPlus TV Navigation** under Accessibility, and start remote control. Existing installations retain the service setting.
 
 The arrows and **OK** use Bluetooth HID directly from a compatible Android 9+ phone. In the phone app, select **Bluetooth remote → Pair new TV** and approve temporary discoverability. On the TV, open **Add accessory** and pair this phone. Back in the phone app, open **Bluetooth remote** again and select the paired TV. The phone saves the last successfully connected TV. The **Bluetooth remote** notification keeps the HID session active when you lock the phone or switch apps. Use **Disconnect** in the notification or the Bluetooth remote picker to end the session. A disconnect keeps the saved TV and disables automatic restoration until you select a TV again. If Android or the TV drops the link, the app uses the saved pairing to recover where supported. To test, connect once, lock the phone, switch back to the app, and verify that the connection stays active and the arrows still work without choosing the TV again. The volume, messages, Back, Home, and key report still use TV Agent over Wi-Fi.
+
+## TV keyboard
+
+Connect the phone to the TV through **Bluetooth remote**. Select the search box or another text field on the TV, then tap **Keyboard** on the phone remote. The phone keyboard opens and sends typed English letters, digits, punctuation, spaces, deletions, and the Search/Enter key as Bluetooth keyboard reports. Tap **Close Keyboard** to finish. The keyboard works without TV app search detection or Accessibility. The phone and TV must remain paired and connected over Bluetooth. Unicode characters such as Persian require a matching TV keyboard layout or a separate TV input method and are not sent by this Bluetooth HID keyboard.
 
 ## Mouse Pad
 

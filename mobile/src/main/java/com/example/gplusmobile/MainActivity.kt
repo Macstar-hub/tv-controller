@@ -32,6 +32,7 @@ import android.view.MotionEvent
 import android.view.ViewConfiguration
 import android.view.animation.TranslateAnimation
 import android.view.inputmethod.InputMethodManager
+import android.view.inputmethod.EditorInfo
 import android.view.View
 import android.widget.Button
 import android.widget.EditText
@@ -62,6 +63,7 @@ class MainActivity : Activity() {
     private lateinit var mouseStatus: TextView
     private var sentMouseMovement = false
     private lateinit var tvConnection: () -> TvConnection?
+    private lateinit var manualTvKeyboard: ManualTvKeyboard
     private val lanMousePad = LanMousePad()
     private val gyroPointer by lazy {
         GyroPointer(getSystemService(SensorManager::class.java), ::mouseDisplayRotation) { x, y ->
@@ -110,6 +112,7 @@ class MainActivity : Activity() {
 
     override fun onPause() {
         activityResumed = false
+        manualTvKeyboard.close()
         vpnPollVersion++
         vpnPollHandler.removeCallbacks(vpnPoll)
         stopMousePad()
@@ -192,6 +195,31 @@ class MainActivity : Activity() {
         }
         controlsPanel.addView(buttonRow(mouseButton), fieldParams())
         controlsPanel.addView(mouseStatus, fieldParams())
+        val keyboardButton = remoteButton("Keyboard", "Open phone keyboard for TV").apply { textSize = 16f }
+        val keyboardInput = EditText(this).apply {
+            hint = "Type on TV"
+            inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS
+            filters = arrayOf(InputFilter.LengthFilter(500))
+            setSingleLine(true)
+            imeOptions = EditorInfo.IME_ACTION_SEARCH
+            visibility = View.GONE
+        }
+        val keyboardStatus = TextView(this).apply {
+            text = "Tap Keyboard to type on the TV."
+            setTextColor(color(R.color.remote_secondary))
+            accessibilityLiveRegion = View.ACCESSIBILITY_LIVE_REGION_POLITE
+            gravity = Gravity.CENTER
+        }
+        controlsPanel.addView(buttonRow(keyboardButton), fieldParams())
+        controlsPanel.addView(keyboardInput, fieldParams())
+        controlsPanel.addView(keyboardStatus, fieldParams())
+        manualTvKeyboard = ManualTvKeyboard(this, { bluetooth }, keyboardButton, keyboardInput, keyboardStatus)
+        keyboardButton.setOnClickListener {
+            if (!manualTvKeyboard.toggle()) openBluetoothRemote()
+        }
+        keyboardInput.setOnEditorActionListener { _, actionId, _ ->
+            actionId == EditorInfo.IME_ACTION_SEARCH && manualTvKeyboard.submit()
+        }
         val bluetoothButton = Button(this).apply {
             text = "Bluetooth remote"
             setOnClickListener { openBluetoothRemote() }
@@ -232,7 +260,6 @@ class MainActivity : Activity() {
         connectionPanel.addView(reportStatus)
         root.addView(connectionPanel, sectionParams())
 
-        textFields = listOf(ip, code)
         val shortcuts = listOf(
             Triple("YouTube", R.drawable.shortcut_youtube, "youtube"),
             Triple("Zarfilm", R.drawable.shortcut_zarfilm, "zarfilm"),
@@ -265,6 +292,7 @@ class MainActivity : Activity() {
             val pin = code.text.toString()
             if (isIpv4(host) && pin.matches(Regex("[0-9]{8}"))) TvConnection(host, pin) else null
         }
+        textFields = listOf(ip, code, keyboardInput)
         val connectionWatcher = object : TextWatcher {
             override fun beforeTextChanged(text: CharSequence?, start: Int, count: Int, after: Int) = Unit
             override fun onTextChanged(text: CharSequence?, start: Int, before: Int, count: Int) = Unit
@@ -519,7 +547,10 @@ class MainActivity : Activity() {
 
     private fun showPage(page: Int) {
         if (page == pages.displayedChild) return
-        if (page == 1) stopMousePad()
+        if (page == 1) {
+            stopMousePad()
+            manualTvKeyboard.close()
+        }
         currentFocus?.let {
             getSystemService(InputMethodManager::class.java).hideSoftInputFromWindow(it.windowToken, 0)
             it.clearFocus()

@@ -10,6 +10,7 @@ import android.content.Context
 import android.os.Handler
 import android.os.Looper
 import android.os.SystemClock
+import java.util.ArrayDeque
 import java.util.concurrent.Executor
 
 @SuppressLint("MissingPermission") // The activity requests Nearby devices access before opening this profile.
@@ -33,6 +34,41 @@ internal class BluetoothDpad(
     private var selected: BluetoothDevice? = null
     private var connected: BluetoothDevice? = null
     private var bootModeHost: BluetoothDevice? = null
+    private val keyboardQueue = ArrayDeque<DpadReports.Press>()
+    private var keyboardHost: BluetoothDevice? = null
+    private val sendNextKeyboardStroke = object : Runnable {
+        override fun run() {
+            val host = connected
+            val hid = profile
+            if (!registered || host == null || host != keyboardHost || hid == null) {
+                clearKeyboardQueue()
+                return
+            }
+            val stroke = keyboardQueue.pollFirst() ?: run {
+                keyboardHost = null
+                return
+            }
+            try {
+                if (!hid.sendReport(host, stroke.reportId, stroke.down) ||
+                    !hid.sendReport(host, stroke.reportId, stroke.up)) {
+                    clearKeyboardQueue()
+                    onStatus("Bluetooth keyboard stopped sending. Reconnect the TV.")
+                    return
+                }
+            } catch (_: SecurityException) {
+                clearKeyboardQueue()
+                onStatus("Allow Nearby devices access to type on the TV.")
+                return
+            }
+            if (keyboardQueue.isNotEmpty()) main.postDelayed(this, 25) else keyboardHost = null
+        }
+    }
+
+    private fun clearKeyboardQueue() {
+        main.removeCallbacks(sendNextKeyboardStroke)
+        keyboardQueue.clear()
+        keyboardHost = null
+    }
 
     private val reconnect = Runnable {
         if (foreground && !closed) reconnectSelected()
@@ -172,6 +208,7 @@ internal class BluetoothDpad(
                 registered = false
                 connected = null
                 bootModeHost = null
+                clearKeyboardQueue()
                 if (!closed) {
                     onStatus("Bluetooth disconnected.")
                     queueReconnect("The phone lost its Bluetooth HID service. Check Bluetooth and open Bluetooth remote again.")
@@ -189,6 +226,7 @@ internal class BluetoothDpad(
             if (!registered) {
                 connected = null
                 bootModeHost = null
+                clearKeyboardQueue()
                 onStatus(if (foreground) "Restoring Bluetooth remote…" else "Bluetooth paused while the app is in the background.")
                 queueReconnect("Android stopped Bluetooth HID. Tap Bluetooth remote to retry.")
                 return
@@ -214,6 +252,7 @@ internal class BluetoothDpad(
                 BluetoothProfile.STATE_CONNECTING -> if (foreground) waitForConnection(device)
                 BluetoothProfile.STATE_DISCONNECTED -> {
                     connected = null
+                    clearKeyboardQueue()
                     if (foreground) connectionFailed(device)
                 }
             }
@@ -294,6 +333,7 @@ internal class BluetoothDpad(
         clearConnectionWait()
         if (old != device) {
             connected = null
+            clearKeyboardQueue()
             if (old != null) runCatching { profile?.disconnect(old) }
         }
         if (foreground) reconnectSelected()
@@ -388,10 +428,25 @@ internal class BluetoothDpad(
         }
     }
 
+    fun type(strokes: List<DpadReports.Press>): Boolean {
+        val host = connected ?: return false
+        if (!foreground || !registered || profile == null) return false
+        if (strokes.isEmpty()) return true
+        if (keyboardHost != null && keyboardHost != host) clearKeyboardQueue()
+        val idle = keyboardQueue.isEmpty()
+        keyboardHost = host
+        keyboardQueue.addAll(strokes)
+        if (idle) main.post(sendNextKeyboardStroke)
+        return true
+    }
+
+    fun stopTyping() = clearKeyboardQueue()
+
     fun label(device: BluetoothDevice): String = device.name?.takeIf { it.isNotBlank() } ?: device.address
 
     override fun close() {
         closed = true
+        clearKeyboardQueue()
         onReady = null
         main.removeCallbacks(reconnect)
         main.removeCallbacks(profileTimeout)

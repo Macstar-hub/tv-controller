@@ -3,7 +3,7 @@ android {
     namespace = "com.example.gplusmobile"
     compileSdk = 35
     buildToolsVersion = "35.0.0"
-    defaultConfig { applicationId = "com.example.gplusmobile"; minSdk = 23; targetSdk = 28; versionCode = 1; versionName = "0.1" }
+    defaultConfig { applicationId = "com.example.gplusmobile"; minSdk = 23; targetSdk = 28; versionCode = 40210; versionName = "4.2.10" }
 }
 
 kotlin {

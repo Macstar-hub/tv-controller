@@ -51,6 +51,14 @@ internal object DpadReports {
         return Press(reportId, press, release)
     }
 
+    fun keyboard(usage: Int, modifiers: Int = 0): Press {
+        val release = neutral(KEYBOARD)
+        val press = release.copyOf()
+        press[0] = modifiers.toByte()
+        press[2] = usage.toByte()
+        return Press(KEYBOARD, press, release)
+    }
+
     fun mouse(x: Int, y: Int, primaryDown: Boolean = false) = byteArrayOf(
         if (primaryDown) 1 else 0,
         x.coerceIn(-127, 127).toByte(),
